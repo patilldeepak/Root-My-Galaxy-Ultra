@@ -190,7 +190,10 @@ data class LoadedCatalog(
 
 class PayloadRepository(private val context: Context) {
     fun loadCatalog(snapshot: DeviceSnapshot = DeviceSnapshot.current()): LoadedCatalog =
-        LoadedCatalog(AzhlCatalog.load(context) + DfCatalog.load(context, snapshot), emptyList())
+        LoadedCatalog(
+            Ezk1Catalog.load(context) + AzhlCatalog.load(context) + DfCatalog.load(context, snapshot),
+            emptyList(),
+        )
 
     private fun loadRemoteCatalog(): LoadedCatalog {
         val sources = AppPreferences.payloadSources(context).enabledSources()
@@ -358,7 +361,11 @@ class PayloadRepository(private val context: Context) {
     }
 
     fun download(profile: TargetProfile, onProgress: (String) -> Unit): VerifiedPayloads =
-        AzhlCatalog.stage(context, profile, onProgress)
+        if (Ezk1Catalog.isPayload(profile)) {
+            Ezk1Catalog.stage(context, profile, onProgress)
+        } else {
+            AzhlCatalog.stage(context, profile, onProgress)
+        }
 
     private fun downloadRemote(profile: TargetProfile, onProgress: (String) -> Unit): VerifiedPayloads {
         val directory = File(context.filesDir, "payloads/${cacheKey(profile)}").apply { mkdirs() }

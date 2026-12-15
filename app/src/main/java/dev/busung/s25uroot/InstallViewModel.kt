@@ -313,6 +313,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
      */
     private var m3qControlReport: String = ""
     private var dfControlReport: String = ""
+    private var ezk1ControlReport: String = ""
 
     /**
      * What the screen said before a run stopped to ask about Shizuku.
@@ -660,13 +661,14 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
         azhlControlReport = ""
         m3qControlReport = ""
         dfControlReport = ""
+        ezk1ControlReport = ""
         val initialRefusal = if (!AppPreferences.hasKernelsuFlavorChoice(app)) {
             app.getString(R.string.backend_choice_required)
         } else {
             // The known AZHL port and kernel-compatible S26 Ultra DirtyFrag devices pass.
             val snapshot = DeviceSnapshot.current()
-            if (AzhlPort.identity.matches(snapshot) || DfPort.matches(snapshot)) null
-            else "${AzhlPort.identityRefusal(snapshot)}\n${DfPort.identityRefusal(snapshot)}"
+            if (AzhlPort.identity.matches(snapshot) || Ezk1Port.matches(snapshot) || DfPort.matches(snapshot)) null
+            else "${Ezk1Port.identityRefusal(snapshot)}\n${AzhlPort.identityRefusal(snapshot)}\n${DfPort.identityRefusal(snapshot)}"
         }
         if (initialRefusal != null) {
             discoveryJob?.cancel()
@@ -1317,6 +1319,12 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
             executeDfExploit(payloads)
             return
         }
+        // The S24 UMH payloads (EZK1 shell path, EZJB user service) own
+        // their launch and their live confirmation.
+        if (Ezk1Catalog.isPayload(payloads.profile)) {
+            executeEzk1Exploit(payloads)
+            return
+        }
         require(activeRunTransport == RunTransport.Shizuku) { "AZHL requires the Shizuku shell transport." }
         // Every flavor uses the original M3Q root launch, then its own
         // daemon and matching control verifier for the separate late-load.
@@ -1457,6 +1465,22 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
      * nobody can answer there.
      */
     private var dfVerifiedInstall = false
+
+    private suspend fun executeEzk1Exploit(payloads: VerifiedPayloads) {
+        ezk1ControlReport = Ezk1Runner(
+            context = app,
+            ceilings = activeCeilings,
+            log = ::appendLog,
+            stage = { stage ->
+                activeStage = stage
+                if (stage == RunStage.Verify) {
+                    setPhase(InstallPhase.LoadingKernelSu, app.getString(stage.label))
+                }
+            },
+            checkStop = ::stopIfAskedFromOutside,
+            onClaim = {},
+        ).execute(payloads)
+    }
 
     private suspend fun executeDfExploit(payloads: VerifiedPayloads) {
         val dfRunner = DfRunner(
@@ -1761,6 +1785,21 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
         val flavor = payloads.profile.flavor
         if (DfCatalog.isDfPayload(payloads.profile)) {
             verifyDfBackend(payloads)
+            return
+        }
+        if (Ezk1Catalog.isPayload(payloads.profile)) {
+            // The runner's live probe (module listed + root id) is the
+            // verification; a returned report means it confirmed.
+            require(ezk1ControlReport.isNotBlank()) {
+                "The selected backend was not verified. A full reboot is required before another attempt."
+            }
+            appendLog("Verified ${flavor.label} backend; no second load was requested.")
+            AppPreferences.setLoadedFlavor(app, payloads.profile.flavor, AutoRootSupport.currentBootToken())
+            storeInstallReceipt()
+            val refreshed = KernelSuManagerRefresh.afterLoad(app, flavor = payloads.profile.flavor)
+            refreshed.forEach { packageName ->
+                appendLog(app.getString(R.string.log_manager_refreshed, packageName))
+            }
             return
         }
         // The M3Q flow verifies against the daemon's own control line (M3Q never

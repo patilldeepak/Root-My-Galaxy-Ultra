@@ -73,8 +73,11 @@ internal object DfCatalog {
      */
     fun parse(bytes: ByteArray): List<TargetProfile> {
         val manifest = SupportManifest.parse(bytes)
+        // FinaSU has no DirtyFrag payload (it is EZJB-only), so the
+        // bundle carries a row per firmware for every other flavour.
+        val dfFlavors = KernelSuFlavor.entries.filter { it != KernelSuFlavor.FinaSu }
         val expectedIds = DfPort.firmwares.keys.flatMap { firmwareId ->
-            KernelSuFlavor.entries.map { "df-$firmwareId-${it.id}" }
+            dfFlavors.map { "df-$firmwareId-${it.id}" }
         }.toSet()
         require(
             manifest.ignored.isEmpty() && manifest.targets.size == expectedIds.size &&

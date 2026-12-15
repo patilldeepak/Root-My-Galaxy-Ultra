@@ -5,6 +5,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DfFamilyTest {
+    // FinaSU has no DirtyFrag payload (EZJB only); DF bundle checks iterate its flavours.
+    private val dfFlavors: List<KernelSuFlavor> = KernelSuFlavor.entries.filter { it != KernelSuFlavor.FinaSu }
     private fun catalog() = File("src/main/assets/df/catalog.json").readBytes()
     private val regionalModels = listOf("SM-S948B", "SM-S948B/DS", "SM-S948U", "SM-S948U1", "SM-S948W",
         "SM-S948N", "SM-S9480", "SM-S9480V", "SM-S948Q", "SM-S948Z", "SM-S948C",
@@ -25,7 +27,7 @@ class DfFamilyTest {
             assertNull(DfPort.identityRefusal(snapshot))
             val targets = DfCatalog.forDevice(catalog(), snapshot)
             val templates = DfCatalog.parse(catalog()).filter { it.firmware == DfPort.firmwares.getValue("bzig") }
-            KernelSuFlavor.entries.forEach { flavor ->
+            dfFlavors.forEach { flavor ->
                 val profile = requireNotNull(targets.resolveFor(snapshot, flavor))
                 assertEquals(DfPort.firmwareFor(snapshot), profile.firmware)
                 assertEquals(setOf(model), profile.models)
@@ -64,7 +66,7 @@ class DfFamilyTest {
         val before = DfCatalog.forDevice(catalog(), bzig)
         val after = DfCatalog.forDevice(catalog(), bzja)
         assertTrue(DfPort.matches(bzja))
-        KernelSuFlavor.entries.forEach { flavor ->
+        dfFlavors.forEach { flavor ->
             val old = requireNotNull(before.resolveFor(bzig, flavor))
             val current = requireNotNull(after.resolveFor(bzja, flavor))
             assertEquals("S948BXXU5BZJA", current.firmware?.incremental)
@@ -90,7 +92,7 @@ class DfFamilyTest {
             val before = DfCatalog.forDevice(catalog(), previous)
             val after = DfCatalog.forDevice(catalog(), november)
             assertTrue(model, DfPort.matches(november))
-            KernelSuFlavor.entries.forEach { flavor ->
+            dfFlavors.forEach { flavor ->
                 val old = requireNotNull(before.resolveFor(previous, flavor))
                 val current = requireNotNull(after.resolveFor(november, flavor))
                 assertEquals(DfPort.firmwareFor(november), current.firmware)
@@ -125,7 +127,7 @@ class DfFamilyTest {
             assertNotNull(DfPort.identityRefusal(snapshot))
             val profiles = DfCatalog.forDevice(catalog(), snapshot)
             assertEquals(bundledCount, profiles.size)
-            KernelSuFlavor.entries.forEach { assertNull(profiles.resolveFor(snapshot, it)) }
+            dfFlavors.forEach { assertNull(profiles.resolveFor(snapshot, it)) }
         }
     }
 
@@ -135,7 +137,7 @@ class DfFamilyTest {
             val df = DfCatalog.forDevice(catalog(), snapshot)
             assertEquals(DfCatalog.parse(catalog()), df)
             val all = AzhlCatalog.parse(File("src/main/assets/azhl/catalog.json").readBytes()) + df
-            KernelSuFlavor.entries.forEach { flavor ->
+            dfFlavors.forEach { flavor ->
                 val profile = requireNotNull(all.resolveFor(snapshot, flavor))
                 if (snapshot.incremental == AzhlPort.identity.incremental) {
                     assertFalse(DfPort.matches(snapshot))

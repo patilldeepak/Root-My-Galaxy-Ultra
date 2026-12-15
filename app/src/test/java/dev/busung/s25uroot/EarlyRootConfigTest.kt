@@ -6,6 +6,8 @@ import org.junit.Test
 import java.io.File
 
 class EarlyRootConfigTest {
+    // FinaSU has no DirtyFrag payload (EZJB only); DF bundle checks iterate its flavours.
+    private val dfFlavors: List<KernelSuFlavor> = KernelSuFlavor.entries.filter { it != KernelSuFlavor.FinaSu }
     private fun sample() = EarlyRootConfig(true, true, KernelSuFlavor.Default.id,
         "SM-S948B", "m3q", "S948BXXS4BZIG", DfPort.firmwares.getValue("bzig").kernelRelease,
         "a".repeat(64), 60, false, false, true)
@@ -44,7 +46,7 @@ class EarlyRootConfigTest {
             "#1 SMP PREEMPT", "aarch64", "display", "samsung/m3q", "17", firmware.sdk,
             firmware.abi, firmware.pageSize, firmware.incremental)
         val profiles = DfCatalog.parse(File("src/main/assets/df/catalog.json").readBytes())
-        KernelSuFlavor.entries.forEach { flavor ->
+        dfFlavors.forEach { flavor ->
             val profile = profiles.single { it.firmware == firmware && it.flavor == flavor }
             val config = sample().copy(flavor = flavor.id, daemonHash = requireNotNull(profile.kernelSu.sha256))
             assertTrue(config.matches(snapshot, profile))

@@ -363,6 +363,16 @@ internal object StagedResidue {
         StagedPath("/data/local/tmp/rmgnext-reload-modules-ksud.log", ResidueRole.Log),
         StagedPath("/data/local/tmp/.rmgnext-reload-modules-owner", ResidueRole.Marker),
         StagedPath("/data/local/tmp/.rmgnext-reload-modules-accepted", ResidueRole.Marker),
+        StagedPath("/data/local/tmp/rmgnext-ezk1-umhpipe", ResidueRole.Payload),
+        StagedPath("/data/local/tmp/rmgnext-ezk1-boot.claim", ResidueRole.Marker),
+        StagedPath("/data/local/tmp/w/uhexec", ResidueRole.Helper),
+        StagedPath("/data/local/tmp/w/rmgnext-ezk1-ksud", ResidueRole.Daemon),
+        StagedPath("/data/local/tmp/w/umh_action.sh", ResidueRole.Script),
+        StagedPath("/data/local/tmp/w/umh-kdp.log", ResidueRole.Log),
+        StagedPath("/data/local/tmp/w/umh-action.log", ResidueRole.Marker),
+        StagedPath("/data/local/tmp/w/umh-uid", ResidueRole.Marker),
+        StagedPath("/data/local/tmp/w/dmesg_after_load.log", ResidueRole.Log),
+        StagedPath("/data/local/tmp/w", ResidueRole.Payload),
     )
 
     /**

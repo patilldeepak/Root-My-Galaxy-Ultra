@@ -7,17 +7,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DfBundleTest {
+    // FinaSU has no DirtyFrag payload (EZJB only); DF bundle checks iterate its flavours.
+    private val dfFlavors: List<KernelSuFlavor> = KernelSuFlavor.entries.filter { it != KernelSuFlavor.FinaSu }
     private val assets = File("src/main/assets")
     private fun catalog() = File(assets, "df/catalog.json").readBytes()
 
     @Test fun eachDirtyFragBackendHasItsOwnVerifiedDaemonAndExactFirmware() {
         val targets = DfCatalog.parse(catalog())
-        assertEquals(DfPort.firmwares.size * KernelSuFlavor.entries.size, targets.size)
+        assertEquals(DfPort.firmwares.size * dfFlavors.size, targets.size)
         assertEquals(DfPort.firmwares.values.toSet(), targets.map { it.firmware }.toSet())
         DfPort.firmwares.forEach { (id, firmware) ->
             val profiles = targets.filter { it.firmware == firmware }
-            assertEquals(KernelSuFlavor.entries.toSet(), profiles.map { it.flavor }.toSet())
-            KernelSuFlavor.entries.forEach { flavor ->
+            assertEquals(dfFlavors.toSet(), profiles.map { it.flavor }.toSet())
+            dfFlavors.forEach { flavor ->
                 val selected = targets.resolveFor(snapshot(firmware), flavor)
                 assertNotNull("No $id / ${flavor.id} profile", selected)
                 assertEquals("df-$id-${flavor.id}", selected?.profileId)
@@ -71,7 +73,7 @@ class DfBundleTest {
                 device.copy(manufacturer = "other"),
             )
             wrong.forEach { changed ->
-                KernelSuFlavor.entries.forEach { assertNull(targets.resolveFor(changed, it)) }
+                dfFlavors.forEach { assertNull(targets.resolveFor(changed, it)) }
             }
             val profile = requireNotNull(targets.resolveFor(device))
             assertFalse(profile.copy(firmware = null).matches(device))

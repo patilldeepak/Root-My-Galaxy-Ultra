@@ -6,6 +6,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OneUi95CompatibilityTest {
+    // FinaSU has no DirtyFrag payload (EZJB only); DF bundle checks iterate its flavours.
+    private val dfFlavors: List<KernelSuFlavor> = KernelSuFlavor.entries.filter { it != KernelSuFlavor.FinaSu }
     private fun catalog() = File("src/main/assets/df/catalog.json").readBytes()
 
     private fun beta(): DeviceSnapshot {
@@ -30,7 +32,7 @@ class OneUi95CompatibilityTest {
         assertTrue(DfPort.matches(device))
         assertEquals(SusfsTarget.Supported, susfsTargetFor(device))
         val profiles = DfCatalog.forDevice(catalog(), device)
-        KernelSuFlavor.entries.forEach { flavor ->
+        dfFlavors.forEach { flavor ->
             val profile = requireNotNull(profiles.resolveFor(device, flavor))
             assertEquals(DfPort.firmwareFor(device), profile.firmware)
             assertEquals(setOf(device.kernelRelease), profile.kernelVersions)
@@ -56,7 +58,7 @@ class OneUi95CompatibilityTest {
             assertEquals(model, SusfsTarget.Supported, susfsTargetFor(current))
             val before = DfCatalog.forDevice(catalog(), previous)
             val after = DfCatalog.forDevice(catalog(), current)
-            KernelSuFlavor.entries.forEach { flavor ->
+            dfFlavors.forEach { flavor ->
                 val old = requireNotNull(before.resolveFor(previous, flavor))
                 val selected = requireNotNull(after.resolveFor(current, flavor))
                 assertEquals(setOf(model), selected.models)
@@ -78,7 +80,7 @@ class OneUi95CompatibilityTest {
             incremental = recorded.incremental, kernelRelease = recorded.kernelRelease)
         val before = DfCatalog.forDevice(catalog(), previous)
         val after = DfCatalog.forDevice(catalog(), current)
-        KernelSuFlavor.entries.forEach { flavor ->
+        dfFlavors.forEach { flavor ->
             val old = requireNotNull(before.resolveFor(previous, flavor))
             val selected = requireNotNull(after.resolveFor(current, flavor))
             val policy = EarlyRootConfig(true, true, flavor.id, previous.model, previous.device,
