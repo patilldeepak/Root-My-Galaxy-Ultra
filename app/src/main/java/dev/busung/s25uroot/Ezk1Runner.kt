@@ -1,14 +1,29 @@
 package dev.busung.s25uroot
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.ServiceConnection
+import android.os.IBinder
 import android.os.SystemClock
 import java.io.File
 import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.jvm.internal.Ref
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import rikka.shizuku.Shizuku
 
-/** Runs the validated EZK1 UMH payload and leaves its kernel work holder parked for this boot. */
+/**
+ * Runs the validated S24 UMH payload (CVE-2026-98260) and leaves its
+ * kernel work holder parked for this boot.
+ *
+ * EZK1 (SM-S928W) runs through a shell process; EZJB (SM-S928B) runs
+ * through the [EzjbRootService] Shizuku user service, which stages the
+ * flavour ksud itself. Either way the exploit process must stay alive:
+ * its parked work page is the lifetime of the temporary root.
+ */
 internal class Ezk1Runner(
     private val context: Context,
     private val ceilings: RunCeilings,
@@ -19,12 +34,14 @@ internal class Ezk1Runner(
 ) {
     companion object {
         private const val REMOTE_PAYLOAD = "/data/local/tmp/rmgnext-ezk1-umhpipe"
-        private val REMOTE_WORK_DIR = "${StagedResidue.DIRECTORY}/w"
+        private val REMOTE_WORK_DIR = EzjbRootService.WORK_DIR
         private val REMOTE_HELPER = "$REMOTE_WORK_DIR/uhexec"
         private val REMOTE_KSUD = "$REMOTE_WORK_DIR/rmgnext-ezk1-ksud"
         private val REMOTE_ACTION = "$REMOTE_WORK_DIR/umh_action.sh"
         private val REMOTE_LOG = "$REMOTE_WORK_DIR/umh-kdp.log"
         private const val ROOT_MARKER = "KERNELSU_LIVE"
+        private const val LIVE_PROBE =
+            "grep -q '^kernelsu ' /proc/modules && echo $ROOT_MARKER; su -c 'id' 2>/dev/null || true"
     }
 
     private data class ShellRead(val code: Int, val output: String)
@@ -34,15 +51,19 @@ internal class Ezk1Runner(
         checkStop()
         check(Ezk1Port.matches(DeviceSnapshot.current())) {
             Ezk1Port.identityRefusal(DeviceSnapshot.current())
-                ?: "Le S24 courant ne correspond plus au profil EZK1."
+                ?: "The current S24 no longer matches the S24 profile."
         }
         check(!RootStatusProbe.isActive()) {
-            "KernelSU/root est déjà actif. Redémarre complètement le S24 avant une nouvelle tentative."
+            "KernelSU/root is already active. Fully reboot the S24 before another attempt."
         }
         claimBoot()
         stage(RunStage.Exploit)
+        if (Ezk1Catalog.isEzjbPayload(payloads.profile)) {
+            log("[*] One-shot launch of the S24 UMH payload; the process stays parked until reboot")
+            return executeViaUserService(payloads)
+        }
         stageFiles(payloads)
-        log("[*] Lancement unique du payload UMH EZK1; le processus restera parqué jusqu'au redémarrage")
+        log("[*] One-shot launch of the S24 UMH payload; the process stays parked until reboot")
 
         val process = ShizukuController.exec(
             arrayOf(REMOTE_PAYLOAD, "umhpipe"),
@@ -51,7 +72,7 @@ internal class Ezk1Runner(
                 "TMPDIR=/data/local/tmp",
                 "PATH=/system/bin:/system/xbin:/sbin:/vendor/bin",
             ),
-            "/data/local/tmp",
+            if (Ezk1Catalog.isEzjbPayload(payloads.profile)) REMOTE_WORK_DIR else "/data/local/tmp",
         )
         val output = StringBuilder()
         var pending = StringBuilder()
@@ -64,35 +85,115 @@ internal class Ezk1Runner(
             val read = drain(process.inputStream, output, pending)
             if (read) started = started || output.contains("UMHPIPE_STARTED")
             if (!started && output.contains("UMHPIPE_MISSING")) {
-                error("Le payload EZK1 n'a pas pu démarrer l'UMH. Redémarre avant toute nouvelle tentative.")
+                error("The S24 payload could not start UMH. Reboot before any new attempt.")
             }
             if (started && SystemClock.elapsedRealtime() - lastProbeAt >= 1000L) {
                 lastProbeAt = SystemClock.elapsedRealtime()
-                val live = shell(
-                    "grep -q '^kernelsu ' /proc/modules && echo $ROOT_MARKER; " +
-                        "su -c 'id' 2>/dev/null || true",
-                )
+                val live = shell(LIVE_PROBE)
                 if (live.output.contains(ROOT_MARKER) && live.output.contains("uid=0")) {
                     if (pending.isNotEmpty()) log(pending.toString().trimEnd())
-                    log("[+] KernelSU 3.2.5 est chargé et le shell root répond")
-                    log("[!] Le processus UMH reste volontairement actif; un redémarrage nettoie cet état")
+                    removeKsudLogcatBind()
+                    removeStagedPayloadFiles()
+                    log("[+] KernelSU 3.2.5 loaded and the root shell answers")
+                    log("[!] The UMH process intentionally stays alive; a reboot cleans up this state")
                     stage(RunStage.Verify)
                     return (output.toString() + "\n" + live.output).trim()
                 }
             }
             val elapsed = SystemClock.elapsedRealtime() - startedAt
             check(elapsed < ceilings.totalMillis) {
-                "Le payload EZK1 n'a pas confirmé KernelSU dans la limite de ${ceilings.totalMillis / 60_000L} min. Redémarre avant de réessayer."
+                "The S24 payload did not confirm KernelSU within ${ceilings.totalMillis / 60_000L} min. Reboot before retrying."
             }
-            // A parked process is expected after UMHPIPE_STARTED. Do not destroy it: its reclaimed
-            // work page is the lifetime of the temporary root on this boot.
             delay(250L)
+        }
+    }
+
+    suspend fun executeViaUserService(payloads: VerifiedPayloads): String {
+        val args = Shizuku.UserServiceArgs(ComponentName(context, EzjbRootService::class.java.name))
+            .daemon(false)
+            .processNameSuffix("ezjbroot")
+            .debuggable(false)
+            .version(2)
+        val connectLatch = CountDownLatch(1)
+        val completeLatch = CountDownLatch(1)
+        val output = StringBuilder()
+        val serviceRef = Ref.ObjectRef<IEzjbRootService?>()
+        val completeRc = Ref.IntRef().apply { element = 1 }
+        val completeLoaded = Ref.BooleanRef()
+        val conn = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                serviceRef.element = IEzjbRootService.Stub.asInterface(binder)
+                connectLatch.countDown()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                connectLatch.countDown()
+            }
+        }
+        try {
+            Shizuku.bindUserService(args, conn)
+            if (!connectLatch.await(20, TimeUnit.SECONDS)) {
+                error("EZJB root service did not connect.")
+            }
+            val svc = serviceRef.element ?: error("EZJB root service unavailable.")
+            if (!svc.isReady()) {
+                error("EZJB root service is not running as shell.")
+            }
+            val callback = object : IEzjbRootCallback.Stub() {
+                override fun onLog(line: String?) {
+                    if (line == null) return
+                    synchronized(output) { output.append(line).append('\n') }
+                    log(line)
+                }
+
+                override fun onComplete(exitCode: Int, ksuLoaded: Boolean) {
+                    completeRc.element = exitCode
+                    completeLoaded.element = ksuLoaded
+                    completeLatch.countDown()
+                }
+            }
+            svc.runExploit(
+                payloads.profile.exploit.url.removePrefix("asset://"),
+                payloads.profile.kernelSu.url.removePrefix("asset://"),
+                payloads.profile.flavor.managerPackage,
+                callback,
+            )
+            val startedAt = SystemClock.elapsedRealtime()
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                checkStop()
+                if (completeLatch.await(250, TimeUnit.MILLISECONDS)) break
+                check(SystemClock.elapsedRealtime() - startedAt < ceilings.totalMillis) {
+                    "KernelSU (EZJB) did not confirm live within the run limit. Fully reboot before retrying."
+                }
+            }
+            var live = shell(LIVE_PROBE)
+            var liveAttempts = 0
+            while (!(completeLoaded.element && live.output.contains(ROOT_MARKER) && live.output.contains("uid=0"))) {
+                if (liveAttempts >= 10) break
+                liveAttempts++
+                delay(1000L)
+                live = shell(LIVE_PROBE)
+            }
+            val liveOk = completeLoaded.element &&
+                live.output.contains(ROOT_MARKER) && live.output.contains("uid=0")
+            if (!liveOk) {
+                error("${payloads.profile.flavor.label} (EZJB) did not confirm live (service rc=${completeRc.element}). Fully reboot before retrying.")
+            }
+            removeKsudLogcatBind()
+            removeStagedPayloadFiles()
+            log("[+] ${payloads.profile.flavor.label} loaded and the root shell answers")
+            log("[!] The UMH process intentionally stays alive; a reboot cleans up this state")
+            stage(RunStage.Verify)
+            return (output.toString() + "\n" + live.output).trim()
+        } finally {
+            runCatching { Shizuku.unbindUserService(args, conn, true) }
         }
     }
 
     private fun stageFiles(payloads: VerifiedPayloads) {
         val prepared = ShizukuController.shell("mkdir -p $REMOTE_WORK_DIR && rm -f $REMOTE_LOG $REMOTE_WORK_DIR/umh-action.log $REMOTE_WORK_DIR/umh-uid")
-        check(prepared.exitCode == 0) { "Impossible de préparer le répertoire de travail EZK1: ${prepared.output}" }
+        check(prepared.exitCode == 0) { "Could not prepare the S24 work directory: ${prepared.output}" }
         stageFile(payloads.exploit, REMOTE_PAYLOAD, "755")
         stageFile(payloads.kernelSu, REMOTE_KSUD, "755")
         context.assets.open(Ezk1Catalog.UHEXEC_ASSET).use { input ->
@@ -101,7 +202,7 @@ internal class Ezk1Runner(
         context.assets.open(Ezk1Catalog.ACTION_ASSET).use { input ->
             ShizukuController.writeFile(REMOTE_ACTION, "755", input)
         }
-        log("[*] Payload, uhexec, ksud 3.2.5 et script de late-load vérifiés/stagés")
+        log("[*] Payload, uhexec, ksud 3.2.5 and late-load script verified/staged")
     }
 
     private fun stageFile(source: File, remote: String, mode: String) {
@@ -111,13 +212,13 @@ internal class Ezk1Runner(
     private fun claimBoot() {
         if (Ezk1BootGuard.isClaimed(context)) {
             onClaim()
-            error("Ce démarrage a déjà reçu une tentative EZK1. Redémarre complètement avant de réessayer.")
+            error("This boot already had an S24 attempt. Fully reboot before retrying.")
         }
         val boot = shell("cat /proc/sys/kernel/random/boot_id")
         val count = Ezk1BootGuard.currentCount(context)
-            ?: error("Impossible de lire le compteur de démarrage Android.")
+            ?: error("Could not read the Android boot counter.")
         check(boot.code == 0 && boot.output.trim().isNotEmpty()) {
-            "Impossible de lire l'identité du démarrage; tentative refusée."
+            "Could not read the boot identity; attempt refused."
         }
         val bootId = boot.output.trim()
         val marker = "/data/local/tmp/rmgnext-ezk1-boot.claim"
@@ -130,16 +231,35 @@ internal class Ezk1Runner(
         """.trimIndent()
         val claimed = shell(command)
         check(claimed.code == 0) {
-            "Le démarrage EZK1 est déjà réservé ou ne peut pas être réservé. Redémarre avant de réessayer."
+            "The S24 boot is already claimed or cannot be claimed. Reboot before retrying."
         }
         Ezk1BootGuard.remember(context, count)
         onClaim()
-        log("[*] Démarrage EZK1 réservé: une seule tentative autorisée")
+        log("[*] S24 boot claimed: one attempt only")
     }
 
     private fun shell(command: String): ShellRead {
         val result = ShizukuController.shell(command)
         return ShellRead(result.exitCode, result.output)
+    }
+
+    private fun removeKsudLogcatBind() {
+        runCatching { shell("su -c 'umount /system/bin/logcat' 2>/dev/null || true") }
+            .onSuccess { log("[*] Removed the ksud logcat bind mount (best effort)") }
+    }
+
+    private fun removeStagedPayloadFiles() {
+        val files = listOf(
+            REMOTE_PAYLOAD,
+            REMOTE_HELPER,
+            REMOTE_KSUD,
+            REMOTE_ACTION,
+            "$REMOTE_WORK_DIR/libtimer-umhpipe",
+            EzjbRootService.KSUD_PATH,
+            "/data/local/tmp/.ksud-stage",
+        )
+        runCatching { shell(files.joinToString("; ") { "rm -f ${shellQuote(it)}" }) }
+            .onSuccess { log("[*] Removed staged exploit files from /data/local/tmp (best effort)") }
     }
 
     private fun drain(input: InputStream, output: StringBuilder, pending: StringBuilder): Boolean {
