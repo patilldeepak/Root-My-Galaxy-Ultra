@@ -126,7 +126,7 @@ internal object SusfsRuntime {
             ?.firstOrNull { it.contains("android") }.orEmpty()
         val s24u = target is SusfsTarget.SupportedS24u
         // A live or partial ABI was checked first; only an absent module reaches this guard.
-        susfsKernelIssue(runningRelease, s24u)?.let { return unavailable(it) }
+        susfsKernelIssue(runningRelease)?.let { return unavailable(it) }
         val rootContext = root?.output?.lineSequence()?.map { it.trim() }
             ?.firstOrNull { it.matches(Regex("u:r:[a-zA-Z0-9_]+:s0")) }
             ?: return unavailable("The root shell's SELinux context could not be read. ${root?.output.orEmpty()}")

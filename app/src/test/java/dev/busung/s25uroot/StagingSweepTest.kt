@@ -106,7 +106,9 @@ class StagingSweepTest {
         // anywhere else would be a request made after the file was deleted.
         val askers = sourceFiles().filter { it.readText().contains("\"--late-load\"") }.map { it.name }
 
-        assertEquals(listOf("M3qRunner.kt"), askers)
+        // No in-app code requests a late-load any more (the M3Q runner is
+        // gone with that backend), so nothing may ask after a sweep either.
+        assertEquals(emptyList<String>(), askers)
     }
 
     private fun sourceFiles(): List<File> = candidateRoots()

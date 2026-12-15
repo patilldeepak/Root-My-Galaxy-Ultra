@@ -91,7 +91,7 @@ internal data class CachedPayload(
             val storedLabel = json.optString("sourceLabel")
             // Preserve verified caches across the 1.3.0 display-label cleanup. Execution identity,
             // artifact digests and route policy still pass the complete bundled-profile check.
-            val sourceLabel = if (sourceId == DfCatalog.SOURCE || sourceId == AzhlCatalog.SOURCE)
+            val sourceLabel = if (sourceId == "bundled-df" || sourceId == "bundled-azhl")
                 storedLabel.removeSuffix(" — kernel family matched, hardware testing required")
                     .removeSuffix(" — hardware testing required")
             else storedLabel

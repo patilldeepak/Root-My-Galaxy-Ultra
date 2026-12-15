@@ -129,11 +129,7 @@ internal suspend fun runRecoveryAction(context: Context, tool: RecoveryTool): Re
                     )
                 }
                 val softRebootDaemon by lazy {
-                    RootRecovery.softRebootDaemon(
-                        nativeLibraryDirectory = context.applicationInfo.nativeLibraryDir,
-                        backend = AppPreferences.loadedFlavor(context)?.let { M3qLaunch.backend(it.id) },
-                        shell = rootShell,
-                    )
+                    RootRecovery.softRebootDaemon(shell = rootShell)
                 }
                 val capabilities by lazy {
                     if (tool == RecoveryTool.SoftReboot) {

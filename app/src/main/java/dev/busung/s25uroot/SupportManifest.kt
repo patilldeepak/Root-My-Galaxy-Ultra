@@ -111,9 +111,7 @@ data class TargetProfile(
 
     fun matches(snapshot: DeviceSnapshot): Boolean =
         matchesDevice(snapshot) && matchesKernelVersion(snapshot) &&
-            (firmware?.matches(snapshot) ?: true) &&
-            (!DfPort.isTargetDevice(snapshot) || firmware == AzhlPort.identity ||
-                (firmware != null && DfPort.supports(firmware) && DfCatalog.isDfPayload(this)))
+            (firmware?.matches(snapshot) ?: true)
 
     /** Unique across sources, unlike [profileId], which two sources may both offer. */
     val selectionId: String

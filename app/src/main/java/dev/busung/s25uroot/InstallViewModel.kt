@@ -302,17 +302,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
      */
     @Volatile
     private var payloadTerminationUnconfirmed = false
-    private var m3qAttemptClaimed = false
     private var azhlControlReport: String = ""
-    /**
-     * Only the fresh final --ksu-info response, never combined prior run output.
-     *
-     * M3Q's helper never prints our `AZHL_BACKEND_VERIFIED` marker, so the
-     * M3Q flow is verified against its own `KernelSU control verified`
-     * line ([verifiedM3qControl]) instead of sharing [azhlControlReport].
-     */
-    private var m3qControlReport: String = ""
-    private var dfControlReport: String = ""
     private var ezk1ControlReport: String = ""
 
     /**
@@ -659,16 +649,14 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
         val requestedFlavor = AppPreferences.kernelsuFlavor(app)
         val disableModules = AppPreferences.disableKsuModules(app)
         azhlControlReport = ""
-        m3qControlReport = ""
-        dfControlReport = ""
         ezk1ControlReport = ""
         val initialRefusal = if (!AppPreferences.hasKernelsuFlavorChoice(app)) {
             app.getString(R.string.backend_choice_required)
         } else {
             // The known AZHL port and kernel-compatible S26 Ultra DirtyFrag devices pass.
             val snapshot = DeviceSnapshot.current()
-            if (AzhlPort.identity.matches(snapshot) || Ezk1Port.matches(snapshot) || DfPort.matches(snapshot)) null
-            else "${Ezk1Port.identityRefusal(snapshot)}\n${AzhlPort.identityRefusal(snapshot)}\n${DfPort.identityRefusal(snapshot)}"
+                        if (Ezk1Port.matches(snapshot)) null
+            else Ezk1Port.identityRefusal(snapshot)
         }
         if (initialRefusal != null) {
             discoveryJob?.cancel()
@@ -720,7 +708,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
         // question is.
         // The device family decides the exploit before anything gates on it: DirtyFrag
         // runs with no Shizuku at all, so the Shizuku requirements below do not apply to it.
-        val dfDevice = DfPort.matches(DeviceSnapshot.current())
+        val dfDevice = false // S24-only build: no DirtyFrag device family
         if (shouldHoldForShizuku(
                 unattended = unattended,
                 requested = AppPreferences.shizukuMode(app),
@@ -748,7 +736,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
         protectedFrom = -1
         protectedDevices = 0
         payloadTerminationUnconfirmed = false
-        m3qAttemptClaimed = false
         runIsUnattended = unattended
         // A stop written by an earlier run's notification is not this run's: the request names a process,
         // and one left in place would stop the next run on its first tick.
@@ -852,29 +839,14 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                 // - staged on one reading and skipped on another.
                 val loadKernelSu = AppPreferences.loadKernelSu(app)
                 // The profile, not a setting, decides the exploit family from here on.
-                val runUsesDirtyFrag = DfCatalog.isDfPayload(profile)
-                // Off silences init's DirtyFrag trigger. Check before staging or patching anything,
-                // so changing the Developer option is enough to retry in this boot.
-                if (runUsesDirtyFrag) {
-                    setPhase(InstallPhase.Checking, app.getString(R.string.df_logging_checking))
-                    val logging = DfLogging.check(
-                        allowShizuku = !withoutShizuku && AppPreferences.shizukuMode(app),
-                    )
-                    when (logging) {
-                        DfLoggingStatus.Enabled -> Unit
-                        DfLoggingStatus.Restored -> appendLog(app.getString(R.string.df_logging_restored))
-                        DfLoggingStatus.Disabled -> error(app.getString(R.string.df_logging_disabled))
-                        DfLoggingStatus.Unavailable -> error(app.getString(R.string.df_logging_unavailable))
-                    }
-                }
-                val shizukuRequested = !runUsesDirtyFrag
-                require(runUsesDirtyFrag || ShizukuController.isRunning()) { "Start Shizuku using wireless debugging first." }
-                require(runUsesDirtyFrag || (ShizukuController.isGranted() || (!unattended && ShizukuController.requestPermission()))) {
+                val shizukuRequested = true
+                require(ShizukuController.isRunning()) { "Start Shizuku using wireless debugging first." }
+                require(ShizukuController.isGranted() || (!unattended && ShizukuController.requestPermission())) {
                     "Grant this app access to Shizuku before rooting."
                 }
                 val shizukuUsable = true
                 val localAdbPaired = false
-                val transport = if (runUsesDirtyFrag) RunTransport.App else RunTransport.Shizuku
+                val transport = RunTransport.Shizuku
                 activeRunTransport = transport
                 activeRunShizuku = transport == RunTransport.Shizuku
                 // Requested and used, side by side: the one outcome that used to be invisible from
@@ -947,11 +919,11 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                 // the boot the way a slab race does, and everything it needs (IpSec
                 // service, apex binaries, vendor libs) is up with the framework. A run
                 // too early fails explicitly, not flakily.
-                if (!runUsesDirtyFrag) awaitBootSettle(maxOf(180, AppPreferences.bootSettleSeconds(app)))
+                awaitBootSettle(maxOf(180, AppPreferences.bootSettleSeconds(app)))
 
                 activeStage = RunStage.Download
-                setPhase(InstallPhase.Downloading, if (runUsesDirtyFrag) "Verifying bundled DirtyFrag payloads" else "Verifying bundled AZHL payloads")
-                val payloads = if (runUsesDirtyFrag) DfCatalog.stage(app, profile) { appendLog("[*] $it") } else repository.download(profile) { appendLog("[*] $it") }
+                setPhase(InstallPhase.Downloading, "Verifying bundled payloads")
+                val payloads = repository.download(profile) { appendLog("[*] $it") }
 
                 // Before the exploit, because the record exists for the runs that fail during it: a
                 // record written after would only ever describe runs that did not need one. Best-effort,
@@ -1008,14 +980,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                             )
                         }
                 }
-                if (dfVerifiedInstall && !runIsUnattended) {
-                    runCatching {
-                        // Offline manual runs must also repair an existing early-root policy.
-                        val cached = KnownGoodPayloadStore.load(app)
-                        check(cached.profile == payloads.profile) { "The current run was not saved as the boot backend" }
-                        EarlyRootStore.refreshAfterVerifiedRun(app, cached.profile)
-                    }.onFailure { appendLog("Early root setup could not be refreshed: ${it.message}") }
-                }
                 activateSusfsIfEnabled()
 
                 // While the run still holds the root it just obtained: the permission below cannot be
@@ -1031,7 +995,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                             ),
                         )
                     }
-                if (!runUsesDirtyFrag && AppPreferences.shizukuBootMode(app)) ShizukuBootService.start(app)
+                if (AppPreferences.shizukuBootMode(app)) ShizukuBootService.start(app)
 
                 setPhase(
                     if (loadKernelSu) InstallPhase.Installed else InstallPhase.RootOnly,
@@ -1139,7 +1103,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                     ),
                     inBootRetryBlocked = when {
                         payloadTerminationUnconfirmed -> InBootRetryBlock.PayloadMayStillRun
-                        m3qAttemptClaimed -> InBootRetryBlock.M3qAttemptedBoot
                         pipeEvidence != null -> InBootRetryBlock.PipeBudgetSpent
                         else -> null
                     },
@@ -1173,7 +1136,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                 // finished, including the runs that failed or were stopped. A successful run that is
                 // about to restart the userspace has already swept for the same reason, and it says so.
                 RunInFlight.end(app)
-                if (!stagingSwept && !payloadTerminationUnconfirmed && !m3qAttemptClaimed) sweepStaging(app)
+                if (!stagingSwept && !payloadTerminationUnconfirmed) sweepStaging(app)
                 // The run is over. A success clears the notification, because Home's card is the account of
                 // it and a shade line saying "done" about the thing you just did is noise - but anything else
                 // stays, wearing its verdict: a run that failed while the phone was in a pocket is exactly
@@ -1314,11 +1277,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
         routePolicy: ExploitRoutePolicy,
         disableModules: Boolean,
     ) {
-        // DirtyFrag runs in-process with no transport, so only the profile decides.
-        if (DfCatalog.isDfPayload(payloads.profile)) {
-            executeDfExploit(payloads)
-            return
-        }
         // The S24 UMH payloads (EZK1 shell path, EZJB user service) own
         // their launch and their live confirmation.
         if (Ezk1Catalog.isPayload(payloads.profile)) {
@@ -1326,12 +1284,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         require(activeRunTransport == RunTransport.Shizuku) { "AZHL requires the Shizuku shell transport." }
-        // Every flavor uses the original M3Q root launch, then its own
-        // daemon and matching control verifier for the separate late-load.
-        if (AzhlCatalog.isM3qPayload(payloads.profile)) {
-            executeM3qExploit(payloads, disableModules)
-            return
-        }
         val payload = payloads.exploit
         if (activeRunTransport == RunTransport.LocalAdb) {
             executeExploitOverLocalAdb(payload, payloads.kernelSu, requiresFreshP0Session, routePolicy)
@@ -1362,7 +1314,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                     requiresFreshP0Session,
                     cachedP0Offset,
                     routePolicy,
-                ) + azhlEnvironment(payloads.profile.flavor, disableModules),
+                ) + azhlEnvironmentLocal(payloads.profile.flavor, disableModules),
             )
         } else {
             val processBuilder = ProcessBuilder(
@@ -1440,7 +1392,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                 // page of unreadable text.
                 app.getString(R.string.error_payload_exit, exitCode, payloadExitDetail(exitCode))
             }
-            require(azhlBackendVerified(stripAnsi(rawLog), payloads.profile.flavor)) {
+            require(azhlBackendVerifiedLocal(stripAnsi(rawLog), payloads.profile.flavor)) {
                 "The loader did not verify the selected AZHL backend. Reboot before another attempt."
             }
             azhlControlReport = stripAnsi(rawLog)
@@ -1457,15 +1409,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
         appendLog(app.getString(R.string.log_bootstrap_root))
     }
 
-    /** DirtyFrag needs no shell, no helper and no claim: the JNI call is the whole launch.
-     *
-     * No dialogs on any path: su is attempted silently (a persisted grant
-     * verifies with no UI), a denial records the trigger as unverified, and
-     * only unattended boot runs fail — fail fast naming the grant, since
-     * nobody can answer there.
-     */
-    private var dfVerifiedInstall = false
-
     private suspend fun executeEzk1Exploit(payloads: VerifiedPayloads) {
         ezk1ControlReport = Ezk1Runner(
             context = app,
@@ -1480,139 +1423,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
             checkStop = ::stopIfAskedFromOutside,
             onClaim = {},
         ).execute(payloads)
-    }
-
-    private suspend fun executeDfExploit(payloads: VerifiedPayloads) {
-        val dfRunner = DfRunner(
-            context = app,
-            log = ::appendLog,
-            stage = { stage ->
-                activeStage = stage
-                if (stage == RunStage.KernelSu || stage == RunStage.Verify) {
-                    setPhase(InstallPhase.LoadingKernelSu, app.getString(stage.label))
-                }
-            },
-            checkStop = ::stopIfAskedFromOutside,
-            adaptiveWait = runIsUnattended,
-        )
-        dfVerifiedInstall = false
-        when (val outcome = dfRunner.execute(payloads, expectRoPreload = AppPreferences.partitionReadOnlyMode(app))) {
-            is DfOutcome.Verified -> {
-                dfControlReport = outcome.report
-                dfVerifiedInstall = true
-            }
-            is DfOutcome.GrantMissing -> {
-                val message = "Could not verify ${payloads.profile.flavor.label}. " +
-                    "Check the backend status and this app's superuser access in its manager."
-                if (runIsUnattended) {
-                    error(message)
-                }
-                dfControlReport = "DirtyFrag trigger ran (unverified). $message"
-            }
-        }
-        // Only with a proven grant (su-verified): protection itself must not
-        // become a second su use on a grantless run. The su path re-counts
-        // exactly and overwrites the pre-load bookkeeping below when granted.
-        if (dfVerifiedInstall && "through su" in dfControlReport) protectPartitionsViaSu()
-        if (dfRunner.roPreloadProtected && !dfVerifiedInstall) {
-            // Exact count unknown without su; granted runs overwrite this with
-            // the precise number. Anything above zero keeps later EROFS
-            // failures attributed to the guard that was actually up.
-            protectedDevices = 1
-            protectedFrom = mutableState.value.log.length
-            AppPreferences.setReadOnlyProtectedDevices(app, kernelBootToken(), 1)
-        }
-    }
-
-    /**
-     * Marks image partitions read-only on the DirtyFrag path, where there is
-     * no helper socket and su is the only root channel. Called only with a
-     * proven grant (su-verified runs).
-     */
-    private suspend fun protectPartitionsViaSu() {
-        if (!AppPreferences.partitionReadOnlyMode(app)) return
-        val script = runCatching {
-            app.assets.open(PartitionReadOnly.SCRIPT_ASSET).bufferedReader().use { it.readText() }
-        }.getOrNull()
-        if (script == null) {
-            appendLog(app.getString(R.string.log_ro_blocks_script_missing))
-            return
-        }
-        // Staged to a file: this su splits a multiline -c script
-        // ("unexpected 'do'"), while `sh <file>` runs cleanly. Line endings
-        // are normalized: a CRLF asset breaks /system/bin/sh the same way.
-        val scriptFile = runCatching {
-            File(app.cacheDir, "ro-blocks.sh").also {
-                it.writeText(script.replace("\r\n", "\n").replace('\r', '\n'))
-                android.system.Os.chmod(it.absolutePath, 0b111101101)
-            }
-        }.getOrNull()
-        if (scriptFile == null) {
-            appendLog(app.getString(R.string.log_ro_blocks_script_missing))
-            return
-        }
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
-                val process = ProcessBuilder("su", "-c", "sh ${scriptFile.absolutePath}").redirectErrorStream(true).start()
-                if (!process.waitFor(30L, TimeUnit.SECONDS)) {
-                    process.destroyForcibly()
-                    null
-                } else {
-                    val output = runCatching { process.inputStream.bufferedReader().readText() }.getOrDefault("")
-                    process.exitValue() to output
-                }
-            }.getOrNull()
-        }
-        if (result == null) {
-            appendLog("Partition protection skipped: no su grant, so image partitions stay writable this boot")
-            return
-        }
-        val count = PartitionReadOnly.countFrom(result.second)
-        if (count >= 1) {
-            appendLog(app.getString(R.string.log_ro_blocks_successful, count))
-        } else {
-            appendLog(app.getString(R.string.log_ro_blocks_failed))
-            appendLog("su exit=${result.first} out='${result.second.trim().take(200)}'")
-            val diag = withContext(Dispatchers.IO) {
-                runCatching {
-                    val probe = ProcessBuilder(
-                        "su", "-c",
-                        "ls /dev/block/by-name 2>&1 | head -5; echo ---; ls -d /dev/block/by-name/boot_a 2>&1; echo ---; /system/bin/blockdev --getro /dev/block/by-name/boot_a 2>&1",
-                    ).redirectErrorStream(true).start()
-                    if (!probe.waitFor(30L, TimeUnit.SECONDS)) {
-                        probe.destroyForcibly()
-                        null
-                    } else {
-                        runCatching { probe.inputStream.bufferedReader().readText() }.getOrDefault("")
-                    }
-                }.getOrNull()
-            }
-            if (!diag.isNullOrBlank()) appendLog(diag.trim().take(800))
-        }
-        protectedDevices = count
-        protectedFrom = mutableState.value.log.length
-        AppPreferences.setReadOnlyProtectedDevices(app, kernelBootToken(), count)
-    }
-
-    /** The exploit transport and the app-UID management channel are separate. */
-    private suspend fun executeM3qExploit(payloads: VerifiedPayloads, disableModules: Boolean) {
-        m3qControlReport = M3qRunner(
-            context = app,
-            ceilings = activeCeilings,
-            log = ::appendLog,
-            stage = { stage ->
-                activeStage = stage
-                if (stage == RunStage.KernelSu || stage == RunStage.Verify) {
-                    setPhase(InstallPhase.LoadingKernelSu, app.getString(stage.label))
-                }
-            },
-            checkStop = ::stopIfAskedFromOutside,
-            onClaim = { m3qAttemptClaimed = true },
-            onUncertainTermination = {
-                payloadTerminationUnconfirmed = true
-                appendLog(app.getString(R.string.log_payload_may_still_run))
-            },
-        ).execute(payloads, disableModules)
     }
 
     /**
@@ -1727,30 +1537,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
      * needing su (modules, updates) stay unavailable until the person grants
      * this app su in the manager - said in the log, not hidden.
      */
-    private suspend fun verifyDfBackend(payloads: VerifiedPayloads) {
-        val proof = when {
-            "through su" in dfControlReport -> "su-verified"
-            "native probe" in dfControlReport -> "native-probe"
-            "unverified" in dfControlReport -> "trigger-ran"
-            else -> "dfm0"
-        }
-        if (!dfVerifiedInstall) {
-            appendLog("Recorded ${payloads.profile.flavor.label} backend ($proof) without app verification; confirm Working in the manager, and grant su to verify later runs")
-        } else {
-            appendLog("Verified ${payloads.profile.flavor.label} backend ($proof); su grant in the manager unlocks modules, updates and automatic root at boot")
-        }
-        AppPreferences.setLoadedFlavor(app, payloads.profile.flavor, AutoRootSupport.currentBootToken())
-        // Stored for every completed run, verified or not: the boot gate needs
-        // a receipt plus a cache entry to attempt boot root, and an unverified
-        // trigger is enough to attempt — the persisted su grant (or its
-        // absence, failed fast by name) decides the boot, not this receipt.
-        storeInstallReceipt()
-        val refreshed = KernelSuManagerRefresh.afterLoad(app, flavor = payloads.profile.flavor)
-        refreshed.forEach { packageName ->
-            appendLog(app.getString(R.string.log_manager_refreshed, packageName))
-        }
-    }
-
     /**
      * Automatic SusFS activation after a verified backend load. Best-effort
      * and silent: without root (no grant yet) it logs one line and leaves the
@@ -1783,10 +1569,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun installKernelSu(payloads: VerifiedPayloads) {
         activeStage = RunStage.Verify
         val flavor = payloads.profile.flavor
-        if (DfCatalog.isDfPayload(payloads.profile)) {
-            verifyDfBackend(payloads)
-            return
-        }
         if (Ezk1Catalog.isPayload(payloads.profile)) {
             // The runner's live probe (module listed + root id) is the
             // verification; a returned report means it confirmed.
@@ -1802,16 +1584,9 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
             }
             return
         }
-        // The M3Q flow verifies against the daemon's own control line (M3Q never
-        // prints our marker); the legacy flow needs marker + control report.
-        val report = if (AzhlCatalog.isM3qPayload(payloads.profile)) {
-            requireNotNull(verifiedM3qControl(m3qControlReport, flavor)) {
-                "The selected backend was not verified. A full reboot is required before another attempt."
-            }
-        } else {
-            requireNotNull(verifiedAzhlControl(azhlControlReport, flavor)) {
-                "The selected backend was not verified. A full reboot is required before another attempt."
-            }
+        // The legacy flow needs marker + control report.
+        val report = requireNotNull(verifiedAzhlControlLocal(azhlControlReport, flavor)) {
+            "The selected backend was not verified. A full reboot is required before another attempt."
         }
         appendLog("Verified ${flavor.label} driver ${report.version}; no second load was requested.")
         // Recorded for the boot, which is as long as a late-loaded module exists: it is what makes a
@@ -2385,8 +2160,6 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
             routePolicy: EffectiveRoutePolicy,
             bootSettleSeconds: Int = 0,
             ceilings: RunCeilings = RunLimits.defaultCeilings(requiresFreshP0Session),
-            // True for the original M3Q helper contract.
-            m3qStages: Boolean = false,
         ): ExploitPlan = ExploitPlan(
             // The same resolved ceilings the run enforces, so the plan cannot describe a limit the run
             // will not apply - and so a value chosen in the settings shows up in both.
@@ -2395,26 +2168,17 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
             // `overridden = false` because a plan is read before a run exists: the override is offered
             // while the countdown is on screen, so the value here is the setting's own - and the run's
             // log records what it actually handed over.
-            environment = if (m3qStages) M3qLaunch.fixedEnvironment() + ("M3Q_APP_UID" to "<app UID>") else exploitEnvironment(
+            environment = exploitEnvironment(
                 requiresFreshP0Session,
                 cachedP0Offset,
                 routePolicy.policy,
                 BootSettle.payloadQuietWindowSeconds(bootSettleSeconds, overridden = false),
             ),
             shizukuArguments = if (shizuku) {
-                if (m3qStages) {
-                    mapOf(
-                        "command" to "<installed selected helper> --run-payload <installed libm3qpayload.so> <installed selected helper>",
-                        "directory" to M3qLaunch.DIRECTORY,
-                        "root timeout" to "10 min (within total run limit)",
-                        "activation timeout" to "3 min (within total run limit)",
-                    )
-                } else {
-                    mapOf(
-                        "CVE43499_ROOT_HELPER" to SHIZUKU_HELPER_PATH,
-                        "LD_PRELOAD" to SHIZUKU_PAYLOAD_PATH,
-                    )
-                }
+                mapOf(
+                    "CVE43499_ROOT_HELPER" to SHIZUKU_HELPER_PATH,
+                    "LD_PRELOAD" to SHIZUKU_PAYLOAD_PATH,
+                )
             } else {
                 emptyMap()
             },
@@ -2453,4 +2217,38 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
 
         private fun stripAnsi(value: String): String = ANSI_ESCAPE.replace(value, "").replace("\r", "")
     }
+}
+
+
+/* Legacy-flow verification helpers, formerly in AzhlCatalog. The driver
+ * versions are each flavour daemon's own; FinaSU has no legacy flow. */
+private fun azhlDriverVersionLocal(flavor: KernelSuFlavor): Int = when (flavor) {
+    KernelSuFlavor.KernelSu -> 32769
+    KernelSuFlavor.KernelSuNext -> 33763
+    KernelSuFlavor.ReSukiSU -> 35308
+    KernelSuFlavor.KowSu -> 32797
+    KernelSuFlavor.SukiSu -> 35189
+    KernelSuFlavor.FinaSu -> 36865
+}
+
+private fun azhlEnvironmentLocal(flavor: KernelSuFlavor, disableModules: Boolean): Array<String> = arrayOf(
+    "AZHL_BACKEND=${flavor.id}",
+    "AZHL_DRIVER_VERSION=${azhlDriverVersionLocal(flavor)}",
+    "AZHL_DISABLE_MODULES=${if (disableModules) 1 else 0}",
+)
+
+private fun azhlBackendVerifiedLocal(output: String, flavor: KernelSuFlavor): Boolean =
+    output.lineSequence().any { it.trim() == "AZHL_BACKEND_VERIFIED ${flavor.id} ${azhlDriverVersionLocal(flavor)}" }
+
+private fun verifiedAzhlControlLocal(output: String, flavor: KernelSuFlavor): KernelSuControl? {
+    val control = parseControlReport(output) ?: return null
+    if (control.version != azhlDriverVersionLocal(flavor)) return null
+    if (control.flags and 0x5 != 0x5) return null
+    val uapi = when (flavor) {
+        KernelSuFlavor.ReSukiSU -> 6
+        else -> 7
+    }
+    if (control.uapi != uapi) return null
+    if (!azhlBackendVerifiedLocal(output, flavor)) return null
+    return control
 }

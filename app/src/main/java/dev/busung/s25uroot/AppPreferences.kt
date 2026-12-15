@@ -210,7 +210,6 @@ object AppPreferences {
         prefs(context).edit()
             .putBoolean(DISABLE_KSU_MODULES, enabled)
             .apply()
-        EarlyRootStore.syncOptions(context)
     }
 
     /**
@@ -229,7 +228,6 @@ object AppPreferences {
         prefs(context).edit()
             .putBoolean(WIPE_MODULE_STATE, enabled)
             .apply()
-        EarlyRootStore.syncOptions(context)
     }
 
     /**
@@ -268,7 +266,6 @@ object AppPreferences {
         prefs(context).edit()
             .putString(KERNEL_SU_FLAVOR, flavor.id)
             .apply()
-        EarlyRootStore.syncOptions(context)
     }
 
     fun hasKernelsuFlavorChoice(context: Context): Boolean =
@@ -382,7 +379,6 @@ object AppPreferences {
             .putBoolean(BOOT_ROOT_MODE, enabled)
             .apply()
         bootOptions(context).setEnabled(enabled)
-        EarlyRootStore.syncOptions(context)
     }
 
     /**
@@ -400,7 +396,6 @@ object AppPreferences {
         prefs(context).edit()
             .putBoolean(RESTART_AFTER_ROOT, enabled)
             .apply()
-        EarlyRootStore.syncOptions(context)
     }
 
     /**
@@ -589,7 +584,6 @@ object AppPreferences {
         prefs(context).edit()
             .putInt(AUTO_ROOT_SETTLE_SECONDS, BootSettle.normalize(seconds))
             .apply()
-        EarlyRootStore.syncOptions(context)
     }
 
     /**
@@ -623,7 +617,6 @@ object AppPreferences {
         prefs(context).edit()
             .putBoolean(PARTITION_READ_ONLY_MODE, enabled)
             .apply()
-        EarlyRootStore.syncOptions(context)
     }
 
     private const val SUSFS_AUTO_ENABLE = "susfs_auto_enable"
@@ -640,7 +633,6 @@ object AppPreferences {
         prefs(context).edit()
             .putBoolean(SUSFS_AUTO_ENABLE, enabled)
             .apply()
-        EarlyRootStore.syncOptions(context)
     }
 
     /** Last SusFS activation result: "active" or anything else means not proven. */

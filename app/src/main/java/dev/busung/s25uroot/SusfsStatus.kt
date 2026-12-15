@@ -68,20 +68,14 @@ internal fun parseSusfsStatus(output: String, exitCode: Int): SusfsStatus = runC
     SusfsStatus(SusfsState.Unavailable, detail = "The status helper did not return a valid report (exit $exitCode).", report = output)
 }
 
-/** Whether this hardware can use a bundled SusFS module, and which one. */
+/** Whether this hardware can use the bundled SusFS companion (S24 Ultra only). */
 internal sealed interface SusfsTarget {
-    /** Samsung Android 16 / 6.12 family (shared bundle). */
-    data object Supported : SusfsTarget
-
     /** Galaxy S24 Ultra on Android 14 / 6.1 (the `moduleS24u` companion). */
     data object SupportedS24u : SusfsTarget
 
     data class Unsupported(val reason: String) : SusfsTarget
 }
 
-private val susfsFamilyModel =
-    Regex("SM-S948[A-Z0-9]{1,2}(?:/DS)?|SC-53G|SCG37", RegexOption.IGNORE_CASE)
-private val susfsKernelSeries = Regex("6\\.12\\.[0-9]+-android16-[0-9]+(?:[-+].*)?")
 private val s24uFamilyModel =
     Regex("SM-S928[A-Z0-9]{1,2}(?:/DS)?", RegexOption.IGNORE_CASE)
 private val s24uKernelSeries = Regex("6\\.1\\.[0-9]+-android14-[0-9]+(?:[-+].*)?")
@@ -91,24 +85,17 @@ internal fun susfsTargetFor(device: DeviceSnapshot): SusfsTarget {
     if (!device.manufacturer.equals("samsung", ignoreCase = true)) {
         return SusfsTarget.Unsupported("SusFS is built for Samsung devices.")
     }
-    val s26 = susfsFamilyModel.matches(device.model) || device.device == "m3q"
     val s24u = s24uFamilyModel.matches(device.model) || device.device == "e3q"
-    if (!s26 && !s24u) {
-        return SusfsTarget.Unsupported("SusFS is built for the Samsung Galaxy S26 Ultra and S24 Ultra families.")
+    if (!s24u) {
+        return SusfsTarget.Unsupported("SusFS is built for the Samsung Galaxy S24 Ultra family.")
     }
     if (device.machine != "aarch64" || device.abi != "arm64-v8a" || device.pageSize != 4096L) {
         return SusfsTarget.Unsupported("SusFS requires an ARM64 kernel with 4 KB pages.")
     }
-    val useS24u = s24u && !s26
-    return susfsKernelIssue(device.kernelRelease, useS24u)?.let { SusfsTarget.Unsupported(it) }
-        ?: if (useS24u) SusfsTarget.SupportedS24u else SusfsTarget.Supported
+    return susfsKernelIssue(device.kernelRelease)?.let { SusfsTarget.Unsupported(it) }
+        ?: SusfsTarget.SupportedS24u
 }
 
-internal fun susfsKernelIssue(release: String, s24u: Boolean = false): String? =
-    if (s24u) {
-        if (s24uKernelSeries.matches(release)) null
-        else "SusFS on the Galaxy S24 Ultra requires an Android 14 / Linux 6.1 kernel. Reported kernel: $release."
-    } else {
-        if (susfsKernelSeries.matches(release)) null
-        else "SusFS requires an Android 16 / Linux 6.12 kernel. Reported kernel: $release."
-    }
+internal fun susfsKernelIssue(release: String): String? =
+    if (s24uKernelSeries.matches(release)) null
+    else "SusFS on the Galaxy S24 Ultra requires an Android 14 / Linux 6.1 kernel. Reported kernel: $release."

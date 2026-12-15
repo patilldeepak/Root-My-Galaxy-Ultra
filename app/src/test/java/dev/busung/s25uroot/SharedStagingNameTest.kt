@@ -157,8 +157,8 @@ class SharedStagingNameTest {
             "ksud-s25u-kdp",
             ".ksud-stage",
             PAYLOAD_SOCKET,
-            M3qLaunch.DAEMON_PATH.substringAfterLast('/'),
-            M3qLaunch.LOAD_LOG.substringAfterLast('/'),
+            "ksud-m3q-S948NKSS4AZG3-kdp",
+            "m3q-kernelsu-late-load.log",
         )
 
         /** The one path no staging code creates: the daemon's own socket. */

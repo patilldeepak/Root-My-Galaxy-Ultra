@@ -947,8 +947,8 @@ private fun RootApp(
         val resolved = selectedProfile?.takeIf {
             it.flavor == kernelsuFlavor && it.matches(device)
         } ?: targetCatalog.profiles.resolveFor(device, kernelsuFlavor)
-        val azhl = resolved?.let { AzhlCatalog.isM3qPayload(it) } == true
-        val dirtyFrag = resolved?.let { DfCatalog.isDfPayload(it) } == true
+        val azhl = resolved?.let { Ezk1Catalog.isPayload(it) } == true
+        val dirtyFrag = false
         RunPlanDisplay(
             deviceLabel = device.model + " · " + device.kernelRelease,
             backendLabel = kernelsuFlavor.label,
@@ -3565,8 +3565,11 @@ private fun SettingsPage(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     // Settings follow the existing firmware/method match, not the Android version label.
-    val isAzhlDevice = AzhlPort.identity.matches(device)
-    val isDfDevice = DfPort.matches(device)
+    // S24 Ultra is the only family this build carries: the settings the
+    // AZHL branch gated (boot settle, run limits, required Shizuku) apply
+    // to its UMH runs the same way, and there is no DirtyFrag device here.
+    val isAzhlDevice = Ezk1Port.matches(device)
+    val isDfDevice = false
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showFlavorDialog by remember { mutableStateOf(false) }
     var showManagerVersionDialog by remember { mutableStateOf(false) }
@@ -4827,7 +4830,6 @@ private fun SettingsPage(
                         onBootRootModeChanged(enabled)
                     },
                 )
-                EarlyRootSection(bootRootMode, loadKernelSu, position = SettingsCardPosition.Middle)
                 // Follows the load decision for the same reason root on boot does: what it applies its
                 // modules to is the KernelSU a run loaded, and with loading off there is nothing to
                 // apply. It is not tied to root on boot - a manual run can load KernelSU with that off.
@@ -4851,9 +4853,9 @@ private fun SettingsPage(
                     icon = Icons.Rounded.HourglassEmpty,
                     title = stringResource(R.string.settings_autoroot_settle),
                     description = stringResource(R.string.settings_autoroot_settle_summary),
-                    value = BootSettle.label(BootSettle.automaticSeconds(autoRootSettleSeconds, DfPort.matches(device))),
+                    value = BootSettle.label(BootSettle.automaticSeconds(autoRootSettleSeconds, false)),
                     position = SettingsCardPosition.Bottom,
-                    enabled = loadKernelSu && !DfPort.matches(device),
+                    enabled = loadKernelSu,
                     onClick = {
                         clickHaptic(view)
                         showAutoRootSettleDialog = true

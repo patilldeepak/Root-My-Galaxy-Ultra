@@ -234,42 +234,11 @@ class RootRecoveryTest {
     // --- the soft reboot ---------------------------------------------------------------------------
 
     @Test
-    fun `a matching bundled daemon survives replacement of the installed daemon`() {
-        for (id in listOf("kernelsu", "kernelsu-next", "resukisu", "kowsu")) {
-            val backend = M3qLaunch.backend(id)
-            val directory = File(System.getProperty("java.io.tmpdir"), "root my galaxy/lib").absolutePath
-            val expected = File(directory, backend.daemonLibrary).absolutePath
-            val commands = mutableListOf<String>()
-            val shell: (String) -> ShizukuController.ShellResult = { command ->
-                commands += command
-                ShizukuController.ShellResult(
-                    0,
-                    if (command.contains("debug version")) "Kernel Version: ${backend.version}"
-                    else "Commands:\n  soft-reboot\n  late-load",
-                )
-            }
-
-            val selected = RootRecovery.softRebootDaemon(directory, backend, shell)
-            assertEquals(expected, selected)
-            assertTrue(RootRecovery.capabilities(shell, selected)!!.softReboot)
-            assertEquals(2, commands.size)
-            assertTrue(commands.all { it.contains(expected) && !it.contains("/data/adb/ksud") })
-        }
-    }
-
-    @Test
-    fun `external or unreadable backends keep their installed daemon`() {
-        val backend = M3qLaunch.backend("resukisu")
-        for (probe in listOf(
-            ShizukuController.ShellResult(0, "Kernel Version: 35216"),
-            ShizukuController.ShellResult(0, ""),
-            ShizukuController.ShellResult(1, "Kernel Version: ${backend.version}"),
-        )) {
-            assertEquals("/data/adb/ksud", RootRecovery.softRebootDaemon("/libraries", backend) { probe })
-        }
-        assertEquals("/data/adb/ksud", RootRecovery.softRebootDaemon("/libraries", null) {
-            error("An unknown backend must not probe a bundled daemon")
-        })
+    fun `the soft reboot daemon is always the installed ksud`() {
+        // No bundled per-flavour daemons remain (the M3Q ones are gone with
+        // that backend): selection is the installed daemon, unprobed.
+        val shell: (String) -> ShizukuController.ShellResult = { error("must not probe") }
+        assertEquals("/data/adb/ksud", RootRecovery.softRebootDaemon(shell))
     }
 
     @Test

@@ -326,20 +326,8 @@ internal object RootRecovery {
     }
 
     internal fun softRebootDaemon(
-        nativeLibraryDirectory: String,
-        backend: M3qLaunch.Backend?,
         shell: (String) -> ShizukuController.ShellResult,
-    ): String {
-        if (backend == null) return KSUD_PATH
-        // Managers can replace /data/adb/ksud with an unpatched build.
-        val bundled = File(nativeLibraryDirectory, backend.daemonLibrary).absolutePath
-        val probe = shell("test -x ${shellQuote(bundled)} && ${shellQuote(bundled)} debug version 2>&1")
-        return if (probe.exitCode == 0 && parseKernelVersionCode(probe.output) == backend.version) {
-            bundled
-        } else {
-            KSUD_PATH
-        }
-    }
+    ): String = KSUD_PATH
 
     /** Asks the selected daemon what it supports; null when there is no daemon to ask. */
     internal fun capabilities(

@@ -14,8 +14,8 @@ class PayloadCacheRecoveryTest {
     private fun store(legacy: () -> String? = { null }, protect: (File) -> Unit = {}) = PayloadCache(root, pointer, legacy, protect)
     private fun input(name: String) = File(temporary.root, name).apply { if (!exists()) writeText(name) }
     private fun template(firmware: String = "old") = CachedPayload("", "profile-$firmware", "S26 Ultra",
-        listOf("SM-S948B"), listOf("6.12.69-$firmware"), false, DfCatalog.route,
-        RemoteArtifact(DfCatalog.DF_NATIVE_URL, input("exploit").length(), sha256 = sha256Of(input("exploit"))),
+        listOf("SM-S948B"), listOf("6.12.69-$firmware"), false, ExploitRoutePolicy(attempts = 1, p0OffsetCache = false, prefersShellTransport = false),
+        RemoteArtifact("native://libexp.so", input("exploit").length(), sha256 = sha256Of(input("exploit"))),
         RemoteArtifact("asset://daemon", input("daemon").length(), sha256 = sha256Of(input("daemon"))),
         helperSha256 = "a".repeat(64), helperSize = 100,
         firmware = FirmwareRequirement("SM-S948B", "m3q", firmware, "6.12.69-$firmware", 37, "arm64-v8a", 4096))

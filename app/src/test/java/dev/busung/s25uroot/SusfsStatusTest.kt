@@ -84,52 +84,40 @@ class SusfsStatusTest {
         assertEquals(SusfsState.Partial, parseSusfsStatus(live().put("version", "").toString(), 0).state)
         assertEquals(SusfsState.Partial, parseSusfsStatus(live().put("version", "garbage").toString(), 0).state)
     }
-    private fun device() = DeviceSnapshot("samsung", "SM-S948B", "m3q", "6.12.69-android16-6-pb4d3caf-abogkiS948BXXS4BZIG-4k", "version", "aarch64", "BZIG", "fp", "17", 37, "arm64-v8a", 4096)
-    private fun bzid() = device().copy(model = "SM-S948W", incremental = "S948WVLU4BZID", kernelRelease = "6.12.69-android16-6-pee899be-abogkiS948USQU4BZID-4k")
-    @Test fun sharedBundleServesAllS26UltraRegions() {
+    private fun device() = DeviceSnapshot("samsung", "SM-S928B", "e3q", "6.1.162-android14-11-34343818-abS928BXXU6EZJB", "S928BXXU6EZJB", "aarch64", "EZJB", "fp", "17", 37, "arm64-v8a", 4096)
+    @Test fun sharedBundleServesAllS24UltraRegions() {
         val regions = listOf(
-            device(), bzid(),
-            device().copy(model = "SM-S948N", incremental = "S948NKSS4BZIG",
-                kernelRelease = "6.12.69-android16-6-pb4d3caf-abogkiS948NKSS4BZIG-4k"),
-            device().copy(model = "SM-S948B/DS"),
-            device().copy(model = "SM-S948U1"),
-            device().copy(model = "SC-53G"),
-            device().copy(model = "SCG37"),
+            device(),
+            device().copy(model = "SM-S928B/DS"),
+            device().copy(model = "SM-S928U1", incremental = "S928USQU6EZJB",
+                kernelRelease = "6.1.162-android14-11-34343818-abS928USQU6EZJB"),
+            device().copy(model = "SM-S928N", incremental = "S928NKSS6EZJB",
+                kernelRelease = "6.1.162-android14-11-34343818-abS928NKSS6EZJB"),
         )
-        regions.forEach { assertEquals(it.model, SusfsTarget.Supported, susfsTargetFor(it)) }
+        regions.forEach { assertEquals(it.model, SusfsTarget.SupportedS24u, susfsTargetFor(it)) }
         val bundle = JSONObject(java.io.File("src/main/assets/susfs/bundle.json").readText())
         assertFalse(bundle.has("model"))
         assertFalse(bundle.has("firmware"))
         assertFalse(bundle.has("kernelRelease"))
     }
     @Test fun unknownFirmwareAndPatchRevisionsDoNotNeedAnAllowlistEntry() {
-        listOf("6.12.70-android16-6-newvendor-4k", "6.12.69-android16-7-custom",
-            device().kernelRelease.replace("BZIG", "BZJA"),
-            device().kernelRelease.replace("BZIG", "BZK1")).forEach { release ->
-            assertEquals(release, SusfsTarget.Supported, susfsTargetFor(device().copy(kernelRelease = release)))
-        }
-    }
-    @Test fun novemberBzk1UsesTheSharedBundleAcrossRegionalModels() {
-        val bzk1 = device().copy(model = "SM-S948N", incremental = "S948NKSS6BZK1",
-            kernelRelease = "6.12.69-android16-6-p342046c-abogkiS948NKSS6BZK1-4k")
-        assertEquals(SusfsTarget.Supported, susfsTargetFor(bzk1))
-        // Synthetic regional identities exercise the same November kernel-family rule.
-        listOf("SM-S948B", "SM-S948B/DS", "SM-S948U", "SM-S948U1", "SM-S948W",
-            "SM-S9480", "SM-S9480V", "SM-S948Q", "SM-S948Z", "SM-S948C",
-            "SM-S948D", "SM-S948J", "SC-53G", "SCG37").forEachIndexed { index, model ->
-            val regional = bzk1.copy(model = model, incremental = "november-fixture-$index",
-                kernelRelease = "6.12.69-android16-6-november-fixture-$index-4k")
-            assertEquals(model, SusfsTarget.Supported, susfsTargetFor(regional))
+        listOf("6.1.163-android14-11-newvendor", "6.1.162-android14-12-custom",
+            device().kernelRelease.replace("EZJB", "EZJD"),
+            device().kernelRelease.replace("EZJB", "EZK1")).forEach { release ->
+            assertEquals(release, SusfsTarget.SupportedS24u, susfsTargetFor(device().copy(kernelRelease = release)))
         }
     }
     @Test fun differentHardwareAndKernelSeriesAreRefused() {
         listOf(device().copy(model = "SM-S918B", device = "dm1q"),
+            device().copy(model = "SM-S948B", device = "m3q",
+                kernelRelease = "6.12.69-android16-6-pb4d3caf-abogkiS948BXXS4BZIG-4k"),
             device().copy(pageSize = 16384), device().copy(abi = "x86_64"),
             device().copy(machine = "x86_64"), device().copy(manufacturer = "google"),
             device().copy(kernelRelease = "5.15.0-android13"),
             device().copy(kernelRelease = "6.6.30-android15-8-vendor"),
             device().copy(kernelRelease = "6.12.70-android17-1-vendor"),
-            device().copy(kernelRelease = "6.12.69-custom"),
+            device().copy(kernelRelease = "6.1.162-custom"),
         ).forEach { assertTrue(it.toString(), susfsTargetFor(it) is SusfsTarget.Unsupported) }
     }
+
 }
