@@ -6,6 +6,11 @@
     "sha256": "f69615df11842085fc684382ef7043e279ce3b71f103da821bd058f17e2a2809",
     "bytes": 621160
   },
+  "moduleS24u": {
+    "file": "susfs_guard_lkm-android14-6.1.ko",
+    "sha256": "ad375e147fb269f7e10bf201369205f6af810d8bc7ca66ce8f7f83546b9b8455",
+    "bytes": 822680
+  },
   "loader": {
     "file": "librmgususfs_loader.so",
     "sha256": "6c7432cd50c1de0e0337d754871082687267c8f02f57bd05f7c445cb8a6a0b3c"
