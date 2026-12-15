@@ -212,7 +212,11 @@ internal object SusfsAutoApps {
     fun refresh(context: Context): Boolean {
         val ready = locked(context) {
             if (!eligible(context) || Thread.currentThread().isInterrupted) return@locked false
-            val shell: SusfsShell = SuShell::run
+            // Direct su first; when this app's own exec is hidden or
+            // refused, KernelSuRuntime's Shizuku route still answers.
+            val shell: SusfsShell = { command, timeout ->
+                SuShell.run(command, timeout) ?: KernelSuRuntime.rootShell(command, timeout)
+            }
             val version = current(context)?.version ?: run {
                 val core = SusfsRuntime.query(context, shell = shell)
                 if (core.status.state != SusfsState.Active) return@locked false
@@ -247,7 +251,8 @@ internal object SusfsAutoApps {
         // Read only, outside the configuration lock and the early-root path. This
         // uses the same trusted inventory route as the root-only diagnostic tool.
         val rootInventory = parseSusfsRootInventory(
-            SuShell.run("cmd package list packages -U --user 0", 10),
+            SuShell.run("cmd package list packages -U --user 0", 10)
+                ?: KernelSuRuntime.rootShell("cmd package list packages -U --user 0", 10),
         )
         val selected = susfsAutomaticInventory(packages, rootInventory, discovered)
         val names = selected.joinToString(",")
@@ -257,7 +262,9 @@ internal object SusfsAutoApps {
             // The kernel resolves each package through /data/data. A normal su
             // can inherit the app's mount namespace, where another app's directory
             // may be invisible even to UID 0. Configure from init's mount view.
-            val shell: SusfsShell = SuShell::runGlobal
+            val shell: SusfsShell = { command, timeout ->
+                SuShell.runGlobal(command, timeout) ?: KernelSuRuntime.rootShell(command, timeout)
+            }
             val command = shellQuote(SusfsRuntime.priorityTool(context).path)
             val result = shell(if (names.isEmpty()) "$command clear" else "$command set ${shellQuote(names)}", 10)
             // One bounded retry also covers a temporarily unavailable root

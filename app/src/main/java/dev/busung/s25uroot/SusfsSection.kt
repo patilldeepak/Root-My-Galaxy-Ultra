@@ -77,7 +77,12 @@ internal fun SusfsSection() {
         scope.launch {
             busy = true
             val outcome = withContext(Dispatchers.IO) {
-                runCatching { SusfsRuntime.activate(context) }.getOrElse {
+                runCatching {
+                    SusfsRuntime.activate(
+                        context,
+                        rootTimeoutSeconds = SusfsRuntime.INTERACTIVE_ROOT_TIMEOUT_SECONDS,
+                    )
+                }.getOrElse {
                     SusfsOutcome(
                         SusfsStatus(SusfsState.Unavailable, detail = it.message ?: "SusFS activation failed."),
                         it.message.orEmpty(),
