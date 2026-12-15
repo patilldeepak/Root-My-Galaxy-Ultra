@@ -35,7 +35,18 @@ object AppUpdater {
     private const val GITHUB_API = "https://api.github.com/repos/xorpix/Root-My-Galaxy-Ultra"
     private const val RELEASES_PAGE = "$ROOT_MY_GALAXY_URL/releases/latest"
 
-    suspend fun fetchLatestRelease(): UpdateInfo? = fetchUpstreamRelease()
+    /**
+     * No release fetch for this build.
+     *
+     * This is the S24 Ultra-only tree, maintained locally: upstream
+     * releases (xorpix 1.4.19 and later) do not contain the EZJB/EZK1
+     * port, the FinaSU flavour or the Samsung companion work, and they
+     * are signed with a key this build does not hold - offering one
+     * could only downgrade the phone or fail to install. Updates arrive
+     * by rebuilding this tree, so the check answers "nothing newer"
+     * rather than fetching a release that must never be offered.
+     */
+    suspend fun fetchLatestRelease(): UpdateInfo? = null
 
     private suspend fun fetchUpstreamRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
         try {

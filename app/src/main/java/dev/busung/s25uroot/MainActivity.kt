@@ -926,7 +926,9 @@ private fun RootApp(
             scope.launch {
                 val info = AppUpdater.fetchLatestRelease()
                 updateStatus = when {
-                    info == null -> UpdateStatus.Failed
+                    // Null is this build's permanent answer, not a fetch
+                    // failure: no upstream release is ever offered here.
+                    info == null -> UpdateStatus.UpToDate
                     AppUpdater.isUpdateAvailable(info.versionName, BuildConfig.VERSION_NAME) ->
                         UpdateStatus.Available(info)
                     else -> UpdateStatus.UpToDate
