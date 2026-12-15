@@ -18,9 +18,15 @@ when the host rebooted. This reconstruction rebuilds both trees in
   (SELinux hide + mutation, timing equalizer).
 * **Artifacts** (`~/s24u/recovered-stageD1/`): shipped Stage D.1 `.ko`
   (`ad375e14…`), shipped APK, reports, validator, Duck report, and the
-  rebuilt module (`70e5525f…`, bundled as `moduleS24u`; v1
-  `5f852dbf…` failed to load with one unresolved symbol -
-  `ksu_lsm_hook_ready`, missing from the Payloads overlay).
+  rebuilt module (`b63d9b9d…`, bundled as `moduleS24u`). Load
+  failures found and fixed during verification: v1 `5f852dbf…`
+  unresolved `ksu_lsm_hook_ready` (missing from the Payloads
+  overlay); v2 `70e5525f…` panicked at toggle-enable in the pristine
+  namespace scan (`sus_mount_refresh` → `d_path` fault on GKI-layout
+  walk under KDP_NS) - the scan/new-mount recorder are now bypassed
+  when the Samsung layout is detected at init, and hiding relies on
+  `show_pre`'s verified accessors (the shipped build's scan behaved
+  the same way in effect; its exact adaptation was not recoverable).
 
 ## Known divergences from the lost tree
 
@@ -38,6 +44,10 @@ when the host rebooted. This reconstruction rebuilds both trees in
 ## Verification
 
 Fresh boot → root via app (SusFS toggle loads the rebuilt module) →
-validator v4 `--test-mount-toggle` PASS=19, loader symbol resolution,
-timing spot-checks. See `susfs_stageD1_fix_report_SM-S928B_20261215.md`
-for the shipped build's verified numbers.
+validator v4 `--test-mount-toggle` PASS=19, loader 137/137 resolved,
+SELinux socket errno=22 spot-check, kstat diag counters healthy.
+Timing equalizer fires (fchownat ~11µs vs ~1µs stock); cold-governor
+synthetic probes still rank faccessat slower, as documented for the
+shipped build - Duck's sustained batches are the arbiter. See
+`susfs_stageD1_fix_report_SM-S928B_20261215.md` for the shipped
+build's verified numbers.
