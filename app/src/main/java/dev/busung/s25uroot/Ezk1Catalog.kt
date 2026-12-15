@@ -39,8 +39,8 @@ internal object Ezk1Catalog {
     const val EZJB_ACTION_SIZE = 577L
     const val EZJB_ACTION_SHA256 = "d60b542984f8c36cae859bd25e734ce245709490a61587c1ad6713f93a47c7ba"
     const val EZJB_NEXT_KSUD_ASSET = "asset://ezjb/ksud-next"
-    const val EZJB_NEXT_KSUD_SIZE = 4737512L
-    const val EZJB_NEXT_KSUD_SHA256 = "d6eb5eba7382bf262994581f4b97a8b7d3f91513aca2603a7efe98807617f15b"
+    const val EZJB_NEXT_KSUD_SIZE = 6110744L
+    const val EZJB_NEXT_KSUD_SHA256 = "eb7b89761528cf817fe21a6fced1ee3ded95b13ead47e491c946888d7d916795"
     const val EZJB_BAKA_KSUD_ASSET = "asset://ezjb/ksud-baka"
     const val EZJB_BAKA_KSUD_SIZE = 8007304L
     const val EZJB_BAKA_KSUD_SHA256 = "e8a27d70330b2827efd55a0766c22c7189c167d965593a123944c8dca910a7c3"
