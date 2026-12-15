@@ -60,3 +60,12 @@ priority ABI is unchanged). Bundled module `94465c09…` reports
 `v2.4.0`; BakaSU priority verified via both the app tool and the
 BakaSU CLI on 2.4.0. Rollback: tag `ezjb-rebuilt-stageD1-baseline`
 in `susfs-src-rebuild`, previous bundle `b63d9b9d…` (v2.3.0).
+
+Stage E.2 (2026-12-16): package→UID resolution for the priority
+filter now walks from PID 1's fs root (`vfs_path_lookup`) instead of
+the caller's mount namespace. BakaSU forks its ksud CLI in the
+manager app namespace, where `/data/data` contains only the manager
+package, so every manager-originated selection failed with
+`-ENOENT` ("Operation failed", logcat `SuSFS error: -2`) while the
+same CLI call from a global-namespace root shell succeeded. Bundled
+module `de215563…` (140 symbols). Not a version issue.
