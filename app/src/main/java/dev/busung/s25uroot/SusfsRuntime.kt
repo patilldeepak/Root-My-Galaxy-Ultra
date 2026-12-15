@@ -11,6 +11,11 @@ internal typealias SusfsShell = (String, Long) -> ShizukuController.ShellResult?
 /** Manual boot-local activation: verified bundled bytes, root loader, then live ABI status. */
 internal object SusfsRuntime {
     private const val BUNDLE_PATH = "susfs/bundle.json"
+
+    /** Root-check window for a user-initiated activation (grant prompt time). */
+    internal const val INTERACTIVE_ROOT_TIMEOUT_SECONDS = 60L
+    private const val ROOT_CHECK_TIMEOUT_SECONDS = 15L
+
     private val lock = Any()
 
     private fun bundle(context: Context): JSONObject =
@@ -39,8 +44,8 @@ internal object SusfsRuntime {
     internal fun priorityTool(context: Context): File =
         nativeTool(context, bundle(context), "priorityControl")
 
-    private fun module(context: Context, metadata: JSONObject): File {
-        val entry = metadata.getJSONObject("module")
+    private fun module(context: Context, metadata: JSONObject, s24u: Boolean = false): File {
+        val entry = metadata.getJSONObject(if (s24u) "moduleS24u" else "module")
         // Single shared binary: it carries a generic vermagic and the loader
         // adapts it only to the complete value requested by the running kernel.
         val bytes = context.assets.open("susfs/" + entry.getString("file")).use { it.readBytes() }
@@ -60,7 +65,7 @@ internal object SusfsRuntime {
 
     private fun readStatus(context: Context, metadata: JSONObject, shell: SusfsShell): SusfsOutcome {
         val tool = nativeTool(context, metadata, "status")
-        val result = shell(shellQuote(tool.path), 15)
+        val result = shell(shellQuote(tool.path), ROOT_CHECK_TIMEOUT_SECONDS)
             // No grant claim here: inside activation the daemon was just proven
             // up, so a null is transient — only the entry check below, made
             // with a live daemon behind it, means "this UID is refused".
@@ -90,51 +95,96 @@ internal object SusfsRuntime {
     }.getOrElse { unavailable(it.message ?: "SusFS status could not be read.") }
 
     fun activate(context: Context, snapshot: DeviceSnapshot = DeviceSnapshot.current(),
-        shell: SusfsShell = KernelSuRuntime::rootShell): SusfsOutcome = synchronized(lock) {
+        shell: SusfsShell = KernelSuRuntime::rootShell,
+        rootTimeoutSeconds: Long = ROOT_CHECK_TIMEOUT_SECONDS): SusfsOutcome = synchronized(lock) {
         runCatching {
             // The UI and Direct Boot worker are different processes. Serialize the check/load pair.
             val directory = context.createDeviceProtectedStorageContext().filesDir
             check(directory.isDirectory || directory.mkdirs())
             RandomAccessFile(File(directory, "susfs-activation.lock"), "rw").use { file ->
-                file.channel.lock().use { activateLocked(context, snapshot, shell) }
+                file.channel.lock().use { activateLocked(context, snapshot, shell, rootTimeoutSeconds) }
             }
-        }.getOrElse { unavailable(it.message ?: "SusFS activation failed.") }
+        }.getOrElse {
+            AppLog.warn(AppLogTags.KERNEL_SU, "SusFS activation failed: ${it.message}")
+            unavailable(it.message ?: "SusFS activation failed.")
+        }
     }
 
-    private fun activateLocked(context: Context, snapshot: DeviceSnapshot, shell: SusfsShell): SusfsOutcome {
+    private fun activateLocked(context: Context, snapshot: DeviceSnapshot, shell: SusfsShell,
+        rootTimeoutSeconds: Long): SusfsOutcome {
         val target = susfsTargetFor(snapshot)
         if (target is SusfsTarget.Unsupported) return unavailable(target.reason)
         val metadata = bundle(context)
-        val root = shell("id; id -Z; uname -r", 15)
+        val root = shell("id; id -Z; uname -r", rootTimeoutSeconds)
+        AppLog.info(AppLogTags.KERNEL_SU, "SusFS activation: root check exit=${root?.exitCode} out=${root?.output?.take(200)}")
         if (!isRootAnswer(root)) return unavailable("Grant this app root permission in your manager, then retry.", needsGrant = true)
         // A module may now spoof uname. A live or partial ABI must prevent another load first.
         val before = readStatus(context, metadata, shell)
+        AppLog.info(AppLogTags.KERNEL_SU, "SusFS activation: status before load ${before.status.state} ${before.status.detail.take(120)}")
         if (before.status.state != SusfsState.Absent) return SusfsAutoApps.attach(context, before, shell)
         val runningRelease = root?.output?.lineSequence()?.map { it.trim() }
             ?.firstOrNull { it.contains("android") }.orEmpty()
+        val s24u = target is SusfsTarget.SupportedS24u
         // A live or partial ABI was checked first; only an absent module reaches this guard.
-        susfsKernelIssue(runningRelease)?.let { return unavailable(it) }
+        susfsKernelIssue(runningRelease, s24u)?.let { return unavailable(it) }
         val rootContext = root?.output?.lineSequence()?.map { it.trim() }
             ?.firstOrNull { it.matches(Regex("u:r:[a-zA-Z0-9_]+:s0")) }
             ?: return unavailable("The root shell's SELinux context could not be read. ${root?.output.orEmpty()}")
         val loader = nativeTool(context, metadata, "loader")
-        val module = module(context, metadata)
+        val module = module(context, metadata, s24u)
         // Uname remains genuine until a user explicitly configures a spoof through the ABI.
         // The native NoMount policy preserves its root installer's module-list view.
-        val command = "${shellQuote(loader.path)} ${shellQuote(module.path)} " +
+        // The S24U companion additionally exposes its /proc nodes, enables
+        // its log and arms the open-redirect entry probe (FP writes refuse
+        // on EZJB, so the layer arms through the probe fallback).
+        val variantParams = if (s24u) {
             "uname_spoof_enabled=0 hide_modules=kernelsu,susfs_guard_lkm,nomount " +
-            "priority_auto_root=1 priority_appid=${context.applicationInfo.uid % 100000} " +
+                "priority_auto_root=1 priority_appid=${context.applicationInfo.uid % 100000} " +
+                "expose_proc=1 enable_log=1 or_entry=1 "
+        } else {
+            "uname_spoof_enabled=0 hide_modules=kernelsu,susfs_guard_lkm,nomount " +
+                "priority_auto_root=1 priority_appid=${context.applicationInfo.uid % 100000} "
+        }
+        val command = "${shellQuote(loader.path)} ${shellQuote(module.path)} " +
+            variantParams +
             "su_ctx=${shellQuote(rootContext)} or_su_ctx=${shellQuote(rootContext)} avc_su_ctx=${shellQuote(rootContext)}"
         val loaded = shell(command, 60)
             ?: return unavailable("The loader did not finish. Refresh status before retrying.")
+        AppLog.info(AppLogTags.KERNEL_SU, "SusFS activation: loader exit=${loaded.exitCode} out=${loaded.output.take(200)}")
+        if (loaded.exitCode == 0) {
+            // ksud's late-load logcat bind propagates into every app namespace;
+            // remove it in the global mount namespace (best effort) and drop
+            // the staged exploit files, so detector preloads capture clean.
+            val cleaned = runCatching {
+                SuShell.runGlobal(
+                    "umount /system/bin/logcat; rm -f /data/local/tmp/ksud-s25u-kdp /data/local/tmp/.ksud-stage",
+                    ROOT_CHECK_TIMEOUT_SECONDS,
+                ) ?: shell(
+                    "umount /system/bin/logcat; rm -f /data/local/tmp/ksud-s25u-kdp /data/local/tmp/.ksud-stage",
+                    ROOT_CHECK_TIMEOUT_SECONDS,
+                )
+            }.getOrNull()
+            AppLog.debug(AppLogTags.KERNEL_SU, "SusFS activation: logcat bind cleanup exit=${cleaned?.exitCode}")
+        }
         // Query even on a nonzero load exit; never retry a live/partial module blindly.
-        val after = readStatus(context, metadata, shell)
+        // A just-loaded ABI can answer incompletely for a moment, so poll briefly.
+        var after = readStatus(context, metadata, shell)
+        var statusAttempts = 0
+        while (after.status.state != SusfsState.Active && after.status.state != SusfsState.Absent && statusAttempts < 3) {
+            statusAttempts++
+            Thread.sleep(1000L)
+            after = readStatus(context, metadata, shell)
+        }
         val report = "Device: ${snapshot.kernelVersionFull}\n" +
             "Loader exit: ${loaded.exitCode}\n${loaded.output}\nStatus:\n${after.report}"
         File(context.filesDir, "susfs-last-report.txt").writeText(report)
         val status = if (after.status.state == SusfsState.Absent) after.status.copy(
             detail = "SusFS is not active after the load attempt (loader exit ${loaded.exitCode}). See the report.",
         ) else after.status
+        AppLog.info(
+            AppLogTags.KERNEL_SU,
+            "SusFS activation finished: state=${status.state} version=${status.version} loaderExit=${loaded.exitCode}",
+        )
         return SusfsAutoApps.attach(context, after.copy(status = status, report = report), shell)
     }
 }
