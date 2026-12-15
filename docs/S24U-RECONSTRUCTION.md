@@ -51,3 +51,12 @@ synthetic probes still rank faccessat slower, as documented for the
 shipped build - Duck's sustained batches are the arbiter. See
 `susfs_stageD1_fix_report_SM-S928B_20261215.md` for the shipped
 build's verified numbers.
+
+## Stage E: SUSFS 2.4.0 (2026-12-15)
+
+Ported the companion to upstream 2.4.0 (the 1.4.19 source delta is
+only version strings, isolated-UID 90000 and SUS_KSTAT_MAX 256; the
+priority ABI is unchanged). Bundled module `94465c09…` reports
+`v2.4.0`; BakaSU priority verified via both the app tool and the
+BakaSU CLI on 2.4.0. Rollback: tag `ezjb-rebuilt-stageD1-baseline`
+in `susfs-src-rebuild`, previous bundle `b63d9b9d…` (v2.3.0).
