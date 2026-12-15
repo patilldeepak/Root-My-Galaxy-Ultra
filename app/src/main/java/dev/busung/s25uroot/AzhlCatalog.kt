@@ -35,8 +35,12 @@ internal object AzhlCatalog {
 
     fun parse(bytes: ByteArray): List<TargetProfile> {
         val manifest = SupportManifest.parse(bytes)
-        require(manifest.ignored.isEmpty() && manifest.targets.size == KernelSuFlavor.entries.size)
-        require(manifest.targets.map { it.flavor }.toSet() == KernelSuFlavor.entries.toSet())
+        // Targets are a subset of the known flavours, each at most once: a
+        // flavour with no AZHL payload (FinaSU is EZJB-only) must not make
+        // the bundled AZHL catalog unparseable.
+        require(manifest.ignored.isEmpty())
+        require(manifest.targets.map { it.flavor }.toSet().size == manifest.targets.size)
+        require(KernelSuFlavor.entries.toSet().containsAll(manifest.targets.map { it.flavor }))
         return manifest.targets.map { profile ->
             require(profile.profileId == "m3q-azhl-${profile.flavor.id}")
             require(profile.firmware == AzhlPort.identity)
@@ -106,6 +110,7 @@ internal fun azhlReleaseVersion(flavor: KernelSuFlavor): String = when (flavor) 
     KernelSuFlavor.ReSukiSU -> "4.2.0-rc3"
     KernelSuFlavor.KowSu -> "3.3.2"
     KernelSuFlavor.SukiSu -> "manager-ci"
+    KernelSuFlavor.FinaSu -> "2.0.4"
 }
 
 internal fun azhlDriverVersion(flavor: KernelSuFlavor): Int = when (flavor) {
@@ -114,6 +119,7 @@ internal fun azhlDriverVersion(flavor: KernelSuFlavor): Int = when (flavor) {
     KernelSuFlavor.ReSukiSU -> 35308
     KernelSuFlavor.KowSu -> 32797
     KernelSuFlavor.SukiSu -> 35189
+    KernelSuFlavor.FinaSu -> 36865
 }
 
 internal fun azhlEnvironment(flavor: KernelSuFlavor, disableModules: Boolean): Array<String> = arrayOf(

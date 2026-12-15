@@ -18,6 +18,8 @@ to different revisions.
 | Current bundled-component records | [Backend index](../backends/README.md) |
 | SukiSU Nova | [Integration record](sukisu-backend.md) |
 | KowSU | [Integration record](kowsu-backend.md) |
+| Galaxy S24 Ultra SUSFS release | [EZJB release porting checklist](susfs_ezjb_release_porting_checklist.md) |
+| Galaxy S24 Ultra SUSFS validation | [Manual SUSFS validator v4](validate_susfs_manual-v4.sh) |
 | Backend automation reference | [Backend workflow documentation](../tools/backend-refresh/README.md) |
 | Checked-in release notes | [Release notes directory](release-notes/) |
 

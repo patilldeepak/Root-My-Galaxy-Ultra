@@ -7,12 +7,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AzhlBundleTest {
+    // FinaSU has no AZHL/M3Q payload (EZJB only), so bundle-wide checks
+    // iterate the flavours the AZHL catalog actually carries.
+    private val azhlFlavors = KernelSuFlavor.entries.filter { it != KernelSuFlavor.FinaSu }
     private val assets = File("src/main/assets")
     private fun catalog() = File(assets, "azhl/catalog.json").readBytes()
 
     @Test fun eachBundledBackendHasItsOwnVerifiedFilesAndExactFirmware() {
         val targets = AzhlCatalog.parse(catalog())
-        assertEquals(KernelSuFlavor.entries.toSet(), targets.map { it.flavor }.toSet())
+        assertEquals(azhlFlavors.toSet(), targets.map { it.flavor }.toSet())
         targets.forEach { profile ->
             assertEquals(AzhlPort.identity, profile.firmware)
             assertEquals(AzhlCatalog.SOURCE, profile.sourceId)
@@ -73,7 +76,7 @@ class AzhlBundleTest {
     }
 
     @Test fun driverReportAndMarkerMustBothConfirmTheChosenBackend() {
-        KernelSuFlavor.entries.forEach { flavor ->
+        azhlFlavors.forEach { flavor ->
             val version = azhlDriverVersion(flavor)
             val uapi = M3qLaunch.backend(flavor.id).uapi
             val report = "KernelSU control verified version=$version flags=0x5 uapi=$uapi features=0x3"
@@ -113,7 +116,7 @@ class AzhlBundleTest {
     }
 
     @Test fun m3qControlLineVerifiesEachBackendAgainstItsOwnDriver() {
-        KernelSuFlavor.entries.forEach { flavor ->
+        azhlFlavors.forEach { flavor ->
             val version = azhlDriverVersion(flavor)
             val uapi = M3qLaunch.backend(flavor.id).uapi
             val good = "KernelSU control verified version=$version flags=0x5 uapi=$uapi features=0x3"

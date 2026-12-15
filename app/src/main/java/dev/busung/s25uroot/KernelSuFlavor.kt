@@ -122,6 +122,15 @@ enum class KernelSuFlavor(
         rollingManagerRelease = true,
         summaryRes = R.string.flavor_sukisu_summary,
     ),
+    FinaSu(
+        id = "finasu",
+        label = "FinaSU",
+        managerPackage = "me.yuki.fina",
+        repository = "LyraVoid/FinaSU",
+        defaultManagerVersion = "2.0.4",
+        defaultManagerAsset = "",
+        summaryRes = R.string.flavor_finasu_summary,
+    ),
     ;
 
     /**
