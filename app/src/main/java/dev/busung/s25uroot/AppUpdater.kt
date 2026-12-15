@@ -18,35 +18,26 @@ data class UpdateInfo(
     val releaseUrl: String,
 )
 
-const val ROOT_MY_GALAXY_URL = "https://github.com/xorpix/Root-My-Galaxy-Ultra"
+const val ROOT_MY_GALAXY_URL = "https://github.com/Dtumss/Root-My-Galaxy-Ultra"
 
 object AppUpdater {
 
-    // This fork's own repository, and the two things here that have to be right.
+    // Our fork's own repository, and the two things here that have to be right.
     //
     // It is this fork's rather than the one it came from, because the update check downloads whatever
     // APK the API answers with and the other install is signed with a key this app does not hold - an
-    // update offered from there could never be installed.
+    // update offered from there could never be installed. It is also the S24 line: upstream xorpix
+    // releases (1.4.19 and later) do not contain the EZJB/EZK1 port or the FinaSU flavour, so they
+    // must never be offered to this build.
     //
     // And it is the repository's current name rather than a redirect to it. GitHub answers a renamed
     // repository with a redirect that still works today, which is exactly why the name matters: this URL
     // decides which APK the app downloads and prompts someone to install, and a name nobody is holding is
     // a name somebody else can. The full name is what the GitHub API reports for the repository's id.
-    private const val GITHUB_API = "https://api.github.com/repos/xorpix/Root-My-Galaxy-Ultra"
+    private const val GITHUB_API = "https://api.github.com/repos/Dtumss/Root-My-Galaxy-Ultra"
     private const val RELEASES_PAGE = "$ROOT_MY_GALAXY_URL/releases/latest"
 
-    /**
-     * No release fetch for this build.
-     *
-     * This is the S24 Ultra-only tree, maintained locally: upstream
-     * releases (xorpix 1.4.19 and later) do not contain the EZJB/EZK1
-     * port, the FinaSU flavour or the Samsung companion work, and they
-     * are signed with a key this build does not hold - offering one
-     * could only downgrade the phone or fail to install. Updates arrive
-     * by rebuilding this tree, so the check answers "nothing newer"
-     * rather than fetching a release that must never be offered.
-     */
-    suspend fun fetchLatestRelease(): UpdateInfo? = null
+    suspend fun fetchLatestRelease(): UpdateInfo? = fetchUpstreamRelease()
 
     private suspend fun fetchUpstreamRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
