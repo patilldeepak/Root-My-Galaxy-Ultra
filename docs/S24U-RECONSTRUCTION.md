@@ -18,7 +18,9 @@ when the host rebooted. This reconstruction rebuilds both trees in
   (SELinux hide + mutation, timing equalizer).
 * **Artifacts** (`~/s24u/recovered-stageD1/`): shipped Stage D.1 `.ko`
   (`ad375e14…`), shipped APK, reports, validator, Duck report, and the
-  rebuilt module (`5f852dbf…`, bundled as `moduleS24u`).
+  rebuilt module (`70e5525f…`, bundled as `moduleS24u`; v1
+  `5f852dbf…` failed to load with one unresolved symbol -
+  `ksu_lsm_hook_ready`, missing from the Payloads overlay).
 
 ## Known divergences from the lost tree
 
