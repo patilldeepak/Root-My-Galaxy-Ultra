@@ -90,7 +90,7 @@ internal class Ezk1Runner(
             if (started && SystemClock.elapsedRealtime() - lastProbeAt >= 1000L) {
                 lastProbeAt = SystemClock.elapsedRealtime()
                 val live = shell(LIVE_PROBE)
-                if (live.output.contains(ROOT_MARKER) && live.output.contains("uid=0")) {
+                if (liveConfirmed(live)) {
                     if (pending.isNotEmpty()) log(pending.toString().trimEnd())
                     removeKsudLogcatBind()
                     removeStagedPayloadFiles()
@@ -169,14 +169,13 @@ internal class Ezk1Runner(
             }
             var live = shell(LIVE_PROBE)
             var liveAttempts = 0
-            while (!(completeLoaded.element && live.output.contains(ROOT_MARKER) && live.output.contains("uid=0"))) {
+            while (!(completeLoaded.element && liveConfirmed(live))) {
                 if (liveAttempts >= 10) break
                 liveAttempts++
                 delay(1000L)
                 live = shell(LIVE_PROBE)
             }
-            val liveOk = completeLoaded.element &&
-                live.output.contains(ROOT_MARKER) && live.output.contains("uid=0")
+            val liveOk = completeLoaded.element && liveConfirmed(live)
             if (!liveOk) {
                 error("${payloads.profile.flavor.label} (EZJB) did not confirm live (service rc=${completeRc.element}). Fully reboot before retrying.")
             }
@@ -236,6 +235,21 @@ internal class Ezk1Runner(
         Ezk1BootGuard.remember(context, count)
         onClaim()
         log("[*] S24 boot claimed: one attempt only")
+    }
+
+    /**
+     * Whether a live probe confirms the load. The probe's `su -c id` runs
+     * as the shell user, which on EZJB temp-root has no su grant
+     * (`/system/bin/su` exec fails) even when the module is loaded and
+     * this app's own saved grant answers fine - requiring `uid=0` from
+     * the shell context reported successful runs as failures. The
+     * module listing is the exploit's own proof; the root answer may
+     * come from either context.
+     */
+    private fun liveConfirmed(live: ShellRead): Boolean {
+        if (!live.output.contains(ROOT_MARKER)) return false
+        if (live.output.contains("uid=0")) return true
+        return SuShell.isRoot()
     }
 
     private fun shell(command: String): ShellRead {
