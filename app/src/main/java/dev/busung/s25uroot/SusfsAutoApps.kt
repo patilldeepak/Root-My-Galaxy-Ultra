@@ -185,7 +185,11 @@ internal object SusfsAutoApps {
             runCatching { locked(context) { record(context, core.status.version, State.Unavailable) } }
             false
         }
-        if (automatic) request(context)
+        // Retry through the refresh job even when this first attempt failed:
+        // attach runs in the activation instant, when the status query can
+        // still lose to grant/module settling (observed on BakaSU), and the
+        // record would otherwise stick on Unavailable until the next boot.
+        request(context)
         val detail = if (automatic) "Root-related apps are selected automatically."
             else "Automatic app protection could not start. Core SusFS is active."
         return core.copy(status = core.status.copy(detail = core.status.detail + ". " + detail),
