@@ -6,6 +6,7 @@ import android.os.SystemClock
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
+import kotlin.jvm.internal.Ref
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import moe.shizuku.server.IRemoteProcess
@@ -124,6 +125,52 @@ object ShizukuController {
         return try {
             val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
             ShellResult(process.waitFor(), output)
+        } finally {
+            if (process.isAlive) process.destroy()
+        }
+    }
+
+    /**
+     * Bounded variant of [shell]: a command that never answers (a `su`
+     * waiting on a grant prompt, a wedged transport) must not park the
+     * caller forever, because the fallback route behind it would never
+     * be tried. Returns null on timeout or when the reader thread died
+     * without an exit code - both mean "this route did not answer",
+     * which is different from a command that ran and failed.
+     */
+    fun shell(command: String, timeoutMillis: Long): ShellResult? {
+        val process = exec(arrayOf(SHIZUKU_SHELL, "-c", "$command 2>&1"))
+        try {
+            val outputBytes = Ref.ObjectRef<ByteArray?>()
+            val exitCode = Ref.ObjectRef<Int?>()
+            val thread = Thread({
+                try {
+                    outputBytes.element = process.inputStream.readBytes()
+                } catch (_: Exception) {
+                    // Leaves the slot null; the caller reads that as no answer.
+                }
+                try {
+                    exitCode.element = process.waitFor()
+                } catch (_: Exception) {
+                    // As above.
+                }
+            }).apply { isDaemon = true }
+            thread.start()
+            try {
+                thread.join(timeoutMillis.coerceAtLeast(1L))
+                if (thread.isAlive) {
+                    process.destroy()
+                    thread.join(500L)
+                    return null
+                }
+                val code = exitCode.element ?: return null
+                val text = outputBytes.element?.let { String(it, Charsets.UTF_8).trim() } ?: ""
+                return ShellResult(code, text)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                if (process.isAlive) process.destroy()
+                return null
+            }
         } finally {
             if (process.isAlive) process.destroy()
         }

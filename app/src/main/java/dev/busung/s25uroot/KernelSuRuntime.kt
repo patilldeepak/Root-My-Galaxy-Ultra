@@ -287,7 +287,7 @@ internal object KernelSuRuntime {
         command: String,
         timeoutSeconds: Long = SuShell.COMMAND_TIMEOUT_SECONDS,
     ): ShizukuController.ShellResult? =
-        shizukuRootShell(command) ?: SuShell.run(command, timeoutSeconds)
+        shizukuRootShell(command, timeoutSeconds) ?: SuShell.run(command, timeoutSeconds)
 
     /**
      * Whether KernelSU is loaded in this boot, by any reading that needs no shell to make.
@@ -327,19 +327,42 @@ internal object KernelSuRuntime {
         return runCatching { ShizukuController.shell(command) }.getOrNull()
     }
 
-    private fun shizukuRootShell(command: String): ShizukuController.ShellResult? {
-        if (!ShizukuController.isRunning() || !ShizukuController.isGranted()) return null
-        // Shizuku's own process is already the shell uid, so a device that granted the late-load's
-        // shell allowance answers `id` as root without a second escalation hop.
-        val direct = runCatching { ShizukuController.shell("id") }.getOrNull()
-        if (direct != null && direct.isRoot()) {
-            return runCatching { ShizukuController.shell(command) }.getOrNull()
-        }
-        if (!(runCatching { ShizukuController.shell("su -c id") }.getOrNull()?.isRoot() == true)) {
+    private fun shizukuRootShell(command: String, timeoutSeconds: Long): ShizukuController.ShellResult? {
+        if (!ShizukuController.isRunning() || !ShizukuController.isGranted()) {
+            AppLog.debug(
+                AppLogTags.KERNEL_SU,
+                "Root shell: Shizuku route unavailable (running=${ShizukuController.isRunning()}, " +
+                    "granted=${ShizukuController.isGranted()})",
+            )
             return null
         }
+        // Every probe and the command itself are bounded by the caller's
+        // window: an unbounded `su` here waits on a grant prompt nobody
+        // may be looking at, and would starve the direct `su` fallback
+        // behind this route forever.
+        val totalMillis = (timeoutSeconds * 1000).coerceAtLeast(1_000L)
+        // Shizuku's own process is already the shell uid, so a device that granted the late-load's
+        // shell allowance answers `id` as root without a second escalation hop.
+        val direct = runCatching {
+            ShizukuController.shell("id", minOf(totalMillis, TERMINATION_GRACE_MILLIS))
+        }.getOrNull()
+        AppLog.debug(
+            AppLogTags.KERNEL_SU,
+            "Root shell: Shizuku direct id exit=${direct?.exitCode} out=${direct?.output?.take(120)}",
+        )
+        if (direct?.isRoot() == true) {
+            return runCatching { ShizukuController.shell(command, totalMillis) }.getOrNull()
+        }
+        val suId = runCatching {
+            ShizukuController.shell("/system/bin/su -c id", minOf(totalMillis, 5_000L))
+        }.getOrNull()
+        AppLog.debug(
+            AppLogTags.KERNEL_SU,
+            "Root shell: Shizuku su id exit=${suId?.exitCode} out=${suId?.output?.take(120)}",
+        )
+        if (suId?.isRoot() != true) return null
         return runCatching {
-            ShizukuController.shell("su -c ${shellQuote(command)}")
+            ShizukuController.shell("/system/bin/su -c ${shellQuote(command)}", totalMillis)
         }.getOrNull()
     }
 

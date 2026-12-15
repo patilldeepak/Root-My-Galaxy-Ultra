@@ -61,24 +61,34 @@ internal object SuShell {
     /** Whether this app can get a root shell of its own right now. */
     fun isRoot(): Boolean = isRootAnswer(run(ID_COMMAND, PROBE_TIMEOUT_SECONDS))
 
-    internal fun processBuilder(command: String, global: Boolean = false): ProcessBuilder =
+    internal fun processBuilder(command: String, global: Boolean = false, suPath: String = "su"): ProcessBuilder =
         ProcessBuilder(buildList {
-            add("su")
+            add(suPath)
             if (global) add("--mount-master")
             add("-c")
             add("$command 2>&1")
         }).redirectErrorStream(true)
 
-    private fun start(command: String, global: Boolean): Process? = try {
-        processBuilder(command, global).start()
-    } catch (_: Throwable) {
-        // How a device with no `su` at all reports itself, and also how KernelSU's layer reports a
-        // caller it refuses: the exec itself fails. Neither is an error worth a stack trace.
-        null
+    private fun start(command: String, global: Boolean): Process? {
+        // Bare `su` is not on this app's PATH on every boot, and KernelSU's
+        // own binary sits at the absolute paths below. Try each in turn;
+        // an exec refusal is how KernelSU reports a caller it will not
+        // serve, so a failure here is a route not taken, never an error.
+        val failures = mutableListOf<String>()
+        for (suPath in SU_PATHS) {
+            try {
+                return processBuilder(command, global, suPath).start()
+            } catch (error: Throwable) {
+                failures.add("$suPath: ${error.message}")
+            }
+        }
+        AppLog.debug(AppLogTags.KERNEL_SU, "su could not start (${failures.joinToString("; ")})")
+        return null
     }
 
     private const val TAG = "RootMyGalaxySuShell"
     private const val ID_COMMAND = "id"
+    private val SU_PATHS = listOf("su", "/system/bin/su", "/data/adb/ksu/bin/su")
 
     /**
      * The probe's window. Bounded tightly, because the probe runs on paths the user is not watching -
