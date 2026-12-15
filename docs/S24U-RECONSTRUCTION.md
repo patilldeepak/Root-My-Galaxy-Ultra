@@ -75,3 +75,18 @@ PASS=19. FinaSU/SukiSU managers show "Not installed" under a BakaSU
 kernel (flavour mismatch), so their taps need their own flavour
 boot; the kernel fix is caller-namespace independent and covers
 them. KowSU/official KernelSU have no SUSFS UI.
+
+Stage E.3 (2026-12-16): advertise
+`CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER` in enabled features
+(`34b8292d…`). Upstream 2.4.0 omits it, so capability-gated
+managers hid their priority section. Verified via BakaSU Dynamic
+Manager: FinaSU becomes "Working" under the BakaSU kernel with no
+reboot (its "Kernel update required" banner is the UAPI 7-vs-6
+manager/kernel mismatch, not SUSFS), and after E.3 its
+"App UID detection blocking" section appears and applies with a
+kernel-acknowledged receipt. Note FinaSU sends one package per
+supercall, so a multi-app selection collapses to the last app
+under replace semantics (kernel handles a comma-joined list as
+configured=2, verified via CLI). E.3 fresh boot needed a manual
+first load after a transient app root-check failure; validator
+PASS=19 after the usual logcat-bind cleanup.
