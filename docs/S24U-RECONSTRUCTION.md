@@ -69,3 +69,9 @@ package, so every manager-originated selection failed with
 `-ENOENT` ("Operation failed", logcat `SuSFS error: -2`) while the
 same CLI call from a global-namespace root shell succeeded. Bundled
 module `de215563…` (140 symbols). Not a version issue.
+Verified on fresh boot 2026-12-16: loader 140/140, BakaSU tap now
+selects Hex Next Beta with no error (param configured=1), validator
+PASS=19. FinaSU/SukiSU managers show "Not installed" under a BakaSU
+kernel (flavour mismatch), so their taps need their own flavour
+boot; the kernel fix is caller-namespace independent and covers
+them. KowSU/official KernelSU have no SUSFS UI.
