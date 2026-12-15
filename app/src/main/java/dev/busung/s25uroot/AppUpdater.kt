@@ -18,26 +18,24 @@ data class UpdateInfo(
     val releaseUrl: String,
 )
 
-const val ROOT_MY_GALAXY_URL = "https://github.com/Dtumss/Root-My-Galaxy-Ultra"
+const val ROOT_MY_GALAXY_URL = "https://github.com/xorpix/Root-My-Galaxy-Ultra"
 
 object AppUpdater {
 
-    // Our fork's own repository, and the two things here that have to be right.
-    //
-    // It is this fork's rather than the one it came from, because the update check downloads whatever
-    // APK the API answers with and the other install is signed with a key this app does not hold - an
-    // update offered from there could never be installed. It is also the S24 line: upstream xorpix
-    // releases (1.4.19 and later) do not contain the EZJB/EZK1 port or the FinaSU flavour, so they
-    // must never be offered to this build.
-    //
-    // And it is the repository's current name rather than a redirect to it. GitHub answers a renamed
-    // repository with a redirect that still works today, which is exactly why the name matters: this URL
-    // decides which APK the app downloads and prompts someone to install, and a name nobody is holding is
-    // a name somebody else can. The full name is what the GitHub API reports for the repository's id.
-    private const val GITHUB_API = "https://api.github.com/repos/Dtumss/Root-My-Galaxy-Ultra"
+    // TODO: point these at our fork once it is pushed. Until then the
+    // update check is disabled (see fetchLatestRelease): this S24-only
+    // tree is not published yet, upstream xorpix releases (1.4.19 and
+    // later) do not contain the EZJB/EZK1 port or the FinaSU flavour and
+    // are signed with a key this build does not hold, and the Dtumss
+    // fork is a reference, not ours - offering any of those could only
+    // downgrade the phone or fail to install. The full current name of
+    // the repository matters when this is repointed: a redirect nobody
+    // is holding is a name somebody else can.
+    private const val GITHUB_API = "https://api.github.com/repos/xorpix/Root-My-Galaxy-Ultra"
     private const val RELEASES_PAGE = "$ROOT_MY_GALAXY_URL/releases/latest"
 
-    suspend fun fetchLatestRelease(): UpdateInfo? = fetchUpstreamRelease()
+    /** Disabled until our fork is pushed; see the note on [GITHUB_API]. */
+    suspend fun fetchLatestRelease(): UpdateInfo? = null
 
     private suspend fun fetchUpstreamRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
