@@ -5,6 +5,7 @@ import android.os.Process
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Shizuku UserService that runs the CVE-2026-98260 UMH exploit chain
@@ -112,10 +113,23 @@ class EzjbRootService(private val context: Context) : IEzjbRootService.Stub() {
             .directory(workDir)
             .redirectErrorStream(true)
             .start()
+        // park_forever() in libtimer prints "-- parking without reap (zombie
+        // held)" and then sleeps for good: every terminal failure gate (marker
+        // pfn verify, cred leak, bootstrap plants) ends there, after its own
+        // retries are exhausted. The success path parks with different lines
+        // ("[+] umhpipe done; parking"), so this suffix is an exact terminal
+        // failure signal - fail the run at once instead of polling to the
+        // deadline with the module never going live.
+        val parkFailure = AtomicReference<String?>(null)
         Thread({
             try {
                 proc.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                    lines.forEach { log(it) }
+                    lines.forEach { line ->
+                        log(line)
+                        if (line.contains(PARK_FAILURE_MARKER)) {
+                            parkFailure.compareAndSet(null, line.trim())
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 // Tail reader: process end closes the stream; nothing to do.
@@ -127,6 +141,15 @@ class EzjbRootService(private val context: Context) : IEzjbRootService.Stub() {
                 log("module live")
                 log("success; exploit left parked (do not force-stop)")
                 return 0
+            }
+            parkFailure.get()?.let { failureLine ->
+                if (moduleLive()) {
+                    log("module live")
+                    log("success; exploit left parked (do not force-stop)")
+                    return 0
+                }
+                log("error: exploit stopped without root ($failureLine)")
+                return 1
             }
             try {
                 Thread.sleep(1000L)
@@ -187,6 +210,7 @@ class EzjbRootService(private val context: Context) : IEzjbRootService.Stub() {
         const val KSUD_STAGE_PATH = "/data/local/tmp/.ksud-stage"
         const val TRACE_BUF = "/sys/kernel/tracing/buffer_size_kb"
         const val WAIT_SEC = 300L
+        const val PARK_FAILURE_MARKER = "parking without reap (zombie held)"
         const val UHEXEC_ASSET = "ezjb/uhexec"
         const val ACTION_ASSET = "ezjb/umh_action.sh"
         const val MANAGER_PLACEHOLDER = "me.weishu.kernelsu"
