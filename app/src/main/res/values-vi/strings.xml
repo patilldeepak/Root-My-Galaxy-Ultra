@@ -34,7 +34,7 @@
     <string name="appearance">Giao diện</string>
     <string name="settings_section_payloads">Quản lý payload</string>
     <string name="bundled_payloads_title">Payload root tích hợp</string>
-    <string name="bundled_payloads_description">Bao gồm KernelSU, KernelSU-Next, BakaSU, KowSU và SukiSU Nova cho các biến thể Galaxy S26 Ultra.</string>
+    <string name="bundled_payloads_description">Bao gồm KernelSU, KernelSU-Next, BakaSU, KowSU và SukiSU Nova cho các biến thể Galaxy S24 Ultra.</string>
     <string name="bundled_payloads_included">Có sẵn</string>
     <string name="settings_section_run">Quản lý lần chạy</string>
     <string name="settings_section_shizuku">Quản lý Shizuku</string>
@@ -882,7 +882,7 @@
     <string name="settings_profile_unavailable">Không có sẵn cho firmware này</string>
     <string name="settings_plan_backend">Chọn backend</string>
     <string name="settings_plan_method">Phương pháp Root</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">Không có sẵn cho thiết bị này</string>
     <string name="settings_plan_transport_azhl">Shizuku (yêu cầu)</string>

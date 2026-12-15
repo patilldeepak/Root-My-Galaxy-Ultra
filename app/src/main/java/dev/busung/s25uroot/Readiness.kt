@@ -51,15 +51,25 @@ internal data class Readiness(
 internal data class ManagerPresence(
     /** The flavours with a manager installed for them. A manager of no known flavour is in none. */
     val flavors: Set<KernelSuFlavor> = emptySet(),
+    /** The manager found per flavour, for rows that show its version. */
+    val byFlavor: Map<KernelSuFlavor, InstalledManager> = emptyMap(),
 ) {
 
     fun installed(flavor: KernelSuFlavor): Boolean = flavor in flavors
 
+    fun manager(flavor: KernelSuFlavor): InstalledManager? = byFlavor[flavor]
+
     companion object {
 
         /** A manager that could not be attributed to a flavour does not fill a Status row. */
-        fun of(managers: List<InstalledManager>): ManagerPresence =
-            ManagerPresence(managers.mapNotNullTo(mutableSetOf()) { it.flavor })
+        fun of(managers: List<InstalledManager>): ManagerPresence {
+            // First per flavour wins: the scan list is ordered plain-before-spoofed, matching
+            // which manager a flavour row would open.
+            val byFlavor = managers.filter { it.flavor != null }
+                .groupBy { it.flavor!! }
+                .mapValues { it.value.first() }
+            return ManagerPresence(byFlavor.keys, byFlavor)
+        }
     }
 }
 

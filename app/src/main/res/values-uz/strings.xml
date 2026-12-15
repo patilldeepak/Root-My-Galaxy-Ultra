@@ -34,7 +34,7 @@
     <string name="appearance">Tashqi ko\'rinish</string>
     <string name="settings_section_payloads">Payload boshqaruvi</string>
     <string name="bundled_payloads_title">Ilovaga kiritilgan root payload’lari</string>
-    <string name="bundled_payloads_description">Galaxy S26 Ultra modellari uchun KernelSU, KernelSU-Next, BakaSU, KowSU va SukiSU Nova mavjud.</string>
+    <string name="bundled_payloads_description">Galaxy S24 Ultra modellari uchun KernelSU, KernelSU-Next, BakaSU, KowSU va SukiSU Nova mavjud.</string>
     <string name="bundled_payloads_included">Kiritilgan</string>
     <string name="settings_section_run">Ishga tushirish boshqaruvi</string>
     <string name="settings_section_shizuku">Shizuku boshqaruvi</string>
@@ -887,7 +887,7 @@
     <string name="settings_profile_unavailable">Ushbu dastur uchun mavjud emas</string>
     <string name="settings_plan_backend">Tanlangan backend</string>
     <string name="settings_plan_method">Root usuli</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">Ushbu qurilma uchun mavjud emas</string>
     <string name="settings_plan_transport_azhl">Shizuku (kerakli)</string>

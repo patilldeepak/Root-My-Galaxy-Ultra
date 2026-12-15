@@ -20,6 +20,7 @@
     <string name="install_tap_open_manager_flavor">Tap to open %1$s Manager</string>
     <string name="install_tap_retry">Tap to retry</string>
     <string name="install_tap_start">Tap to install KernelSU</string>
+    <string name="install_tap_start_flavor">Tap to install %1$s</string>
     <string name="device">Device</string>
     <string name="kernelsu_card_title">KernelSU</string>
     <string name="kernelsu_card_description">A kernel-based root solution for Android</string>
@@ -34,7 +35,7 @@
     <string name="appearance">Appearance</string>
     <string name="settings_section_payloads">Payload Management</string>
     <string name="bundled_payloads_title">Built-in root payloads</string>
-    <string name="bundled_payloads_description">Includes KernelSU, KernelSU-Next, BakaSU, KowSU and SukiSU Nova for Galaxy S26 Ultra variants.</string>
+    <string name="bundled_payloads_description">Includes KernelSU, KernelSU-Next, BakaSU, FinaSU, KowSU and SukiSU Nova for Galaxy S24 Ultra variants.</string>
     <string name="bundled_payloads_included">Included</string>
     <string name="settings_section_run">Run Management</string>
     <string name="settings_section_shizuku">Shizuku Management</string>

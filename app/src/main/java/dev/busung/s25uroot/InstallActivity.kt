@@ -76,14 +76,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -167,7 +175,7 @@ class InstallActivity : ComponentActivity() {
                         startInstall -> installViewModel.install(selectionId)
                     }
                 }
-                // AZHL requires Shizuku; offer setup or cancellation, not an unsupported fallback.
+                // The UMH payloads require Shizuku; offer setup or cancellation, not an unsupported fallback.
                 ShizukuHoldDialog(
                     prompt = installState.transportPrompt,
                     onStartShizuku = { installViewModel.startShizukuForHeldRun(selectionId) },
@@ -337,7 +345,14 @@ private fun InstallScreen(
     val atEnd by remember {
         derivedStateOf { logScrollState.value >= logScrollState.maxValue - END_SLOP_PX }
     }
-    LaunchedEffect(atEnd) { follow = follow.atEnd(atEnd) }
+    // While a run is busy the log follows its tail unconditionally: a new
+    // line grows maxValue before the scroll below lands, atEnd reads false
+    // for a frame, and unfollowing on that would surface the jump chip
+    // mid-run and strand the newest lines off screen. Reading back is a
+    // between-runs activity.
+    LaunchedEffect(atEnd) {
+        if (!installState.busy) follow = follow.atEnd(atEnd)
+    }
     // Tapping the chip is a request to come back down, which is a scroll even when nothing new arrived.
     var jumpRequests by remember { mutableStateOf(0) }
     LaunchedEffect(jumpRequests) {
@@ -345,7 +360,7 @@ private fun InstallScreen(
         logScrollState.animateScrollTo(logScrollState.maxValue)
     }
     LaunchedEffect(installState.log) {
-        val next = follow.onNewLines()
+        val next = if (installState.busy) LogFollow.Start else follow.onNewLines()
         follow = next
         if (!next.following) return@LaunchedEffect
         // After the frame that laid the new text out, which is when `maxValue` includes it.
@@ -507,7 +522,7 @@ private fun InstallScreen(
             )
             InstallerLog(
                 output = installState.log,
-                showJumpToEnd = follow.jumpOffered,
+                showJumpToEnd = follow.jumpOffered && !installState.busy,
                 onJumpToEnd = {
                     clickHaptic(view)
                     follow = LogFollow.Start
@@ -515,14 +530,16 @@ private fun InstallScreen(
                     // scrolling, and a second path to the same scroll is how two of them come to disagree.
                     jumpRequests++
                 },
-                // A height of its own, because this panel is the only continuous account of a run: as a
-                // weighted remainder it collapsed to nothing the moment a failure card had something to
-                // say. The status card is still capped, so the two together are a page rather than a
-                // report of arbitrary length - and the controls no longer sit below this at all, which is
-                // what the bar is for.
+                // Sized to the screen minus the fixed chrome above it (title,
+                // capped status card, steps, spacing, bar): the panel is the
+                // only continuous account of a run, so it keeps at least
+                // LOG_PANEL_HEIGHT of its own and grows to fill tall screens
+                // instead of leaving a blank tail the page then scrolls over.
+                // The status card stays capped, so the two together remain a
+                // page rather than a report of arbitrary length.
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(LOG_PANEL_HEIGHT),
+                    .height(logPanelHeight()),
                 scrollState = logScrollState,
             )
         }
@@ -967,6 +984,66 @@ internal fun copyLogToClipboard(context: Context, text: String) {
  */
 private const val END_SLOP_PX = 8
 
+/** How a run-log line should be coloured: only the lines that say how the run is going. */
+internal enum class LogLineKind {
+    /** Ordinary payload output, in the panel's base colour. */
+    Default,
+
+    /** The run is working or has succeeded at this step. */
+    Working,
+
+    /** The run failed at this line. */
+    Failed,
+}
+
+/**
+ * Classifies one run-log line for colouring.
+ *
+ * Green is reserved for the milestones: the kernel confirmed loaded
+ * ("loaded and the root shell answers"), the exploit's own `module live`
+ * / `success;` reports, and the run finishing loaded. Everything else -
+ * progress chatter, minor `[+]` confirmations (Shizuku started,
+ * partitions protected), payload output - stays in the base colour, so
+ * the eye lands only on lines that say whether the exploit worked.
+ * Failure wording wins over success wording when a line carries both
+ * (a failure report quoting the step it failed).
+ */
+internal fun logLineKind(line: String): LogLineKind {
+    val trimmed = line.trim()
+    val lower = trimmed.lowercase()
+    val failed = lower.startsWith("error:") ||
+        lower.contains("failed") ||
+        lower.contains("did not confirm") ||
+        lower.contains("could not") ||
+        lower.contains("refused") ||
+        lower.contains("failure")
+    if (failed) return LogLineKind.Failed
+    // Green is only for the milestones: the kernel confirmed loaded, the
+    // exploit reporting success, and the run finishing loaded. Every
+    // other confirmation ([+] Shizuku started, partitions protected,
+    // progress chatter) stays in the base colour.
+    val working = lower.contains("loaded and the root shell answers") ||
+        lower == "module live" ||
+        lower.startsWith("success;") ||
+        (lower.startsWith("run finished:") && lower.endsWith("loaded") && !lower.contains("nothing"))
+    return if (working) LogLineKind.Working else LogLineKind.Default
+}
+
+/** [output] with working lines in green and failed lines in the error colour. */
+internal fun coloredLogLines(output: String, workingColor: Color, failedColor: Color): AnnotatedString =
+    buildAnnotatedString {
+        var first = true
+        for (line in output.lineSequence()) {
+            if (!first) append('\n')
+            first = false
+            when (logLineKind(line)) {
+                LogLineKind.Working -> withStyle(SpanStyle(color = workingColor)) { append(line) }
+                LogLineKind.Failed -> withStyle(SpanStyle(color = failedColor)) { append(line) }
+                LogLineKind.Default -> append(line)
+            }
+        }
+    }
+
 @Composable
 private fun InstallerLog(
     output: String,
@@ -1009,8 +1086,14 @@ private fun InstallerLog(
                 }
             }
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                val workingColor = if (isSystemInDarkTheme()) Color(0xFF7BD88F) else Color(0xFF1E7B34)
+                val errorColor = MaterialTheme.colorScheme.error
+                val preparing = stringResource(R.string.install_preparing)
+                val coloredOutput = remember(output, workingColor, errorColor) {
+                    coloredLogLines(output, workingColor, errorColor)
+                }
                 Text(
-                    text = output.ifBlank { stringResource(R.string.install_preparing) },
+                    text = if (output.isBlank()) AnnotatedString(preparing) else coloredOutput,
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(scrollState),
@@ -1220,6 +1303,19 @@ private val STATUS_CARD_MAX_HEIGHT = 216.dp
  * screen third, which is enough for the tail of a payload's output - the part that says why it stopped.
  */
 private val LOG_PANEL_HEIGHT = 280.dp
+
+/**
+ * The log panel height for this screen: LOG_PANEL_HEIGHT as the floor, growing
+ * to fill what the fixed chrome above it (title, capped status card, steps,
+ * spacing, floating bar) leaves, so a tall screen shows a full panel with no
+ * blank tail under it and the page has nothing to scroll. Capped so a tablet
+ * does not turn the panel into the whole screen.
+ */
+@Composable
+private fun logPanelHeight(): Dp {
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    return (screenHeight - 430.dp).coerceIn(LOG_PANEL_HEIGHT, 640.dp)
+}
 
 /**
  * How far the bar has come.

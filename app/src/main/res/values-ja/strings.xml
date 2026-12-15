@@ -34,7 +34,7 @@
     <string name="appearance">外観</string>
     <string name="settings_section_payloads">ペイロード管理</string>
     <string name="bundled_payloads_title">内蔵の root ペイロード</string>
-    <string name="bundled_payloads_description">Galaxy S26 Ultraの各モデル向けに、KernelSU、KernelSU-Next、BakaSU、KowSU、SukiSU Novaを同梱しています。</string>
+    <string name="bundled_payloads_description">Galaxy S24 Ultraの各モデル向けに、KernelSU、KernelSU-Next、BakaSU、KowSU、SukiSU Novaを同梱しています。</string>
     <string name="bundled_payloads_included">内蔵</string>
     <string name="settings_section_run">実行管理</string>
     <string name="settings_section_shizuku">Shizuku管理</string>
@@ -882,7 +882,7 @@
     <string name="settings_profile_unavailable">このファームウェアでは利用できません.</string>
     <string name="settings_plan_backend">選択された バックエンド</string>
     <string name="settings_plan_method">Root 方法</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">このデバイスでは利用できません.</string>
     <string name="settings_plan_transport_azhl">Shizuku (必須)</string>

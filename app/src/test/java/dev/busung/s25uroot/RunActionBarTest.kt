@@ -116,7 +116,7 @@ class RunActionBarTest {
         // Measured in the one place that draws both, so a screen that floats a bar cannot forget to end clear
         // of it - and cannot hard-code a height that stops matching as the bar's own row changes.
         assertTrue(shared.contains("bar: @Composable BoxScope.() -> Unit = {}"))
-        assertTrue(shared.contains("Spacer(Modifier.height(barHeight + BACK_TO_TOP_CLEARANCE))"))
+        assertTrue(shared.contains("Spacer(Modifier.height(barHeight + 10.dp))"))
         assertTrue(shared.contains("pageBottomInset(barHeight)"))
     }
 

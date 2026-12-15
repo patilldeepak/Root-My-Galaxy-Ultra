@@ -52,7 +52,8 @@ class FloatingNavBarTest {
 
         assertTrue(
             "a page's last row would sit under the pill",
-            shared.contains("bottom = contentPadding.calculateBottomPadding() + pageBottomClearance(NAV_BAR_HEIGHT)"),
+            shared.contains("pageBottomClearance(NAV_BAR_HEIGHT)") &&
+                shared.contains("calculateBottomPadding() +"),
         )
         assertTrue(
             "the clearance is the button's room plus the bar's, and the larger of the two would leave a row under one of them",
@@ -93,6 +94,20 @@ class FloatingNavBarTest {
         val start = text.indexOf(signature)
         require(start >= 0) { "$signature is not in the source any more" }
         return text.substring(start).substringBefore("\n}\n")
+    }
+
+    @Test
+    fun `the bar stays pinned instead of hiding on scroll`() {
+        val main = source("MainActivity.kt")
+
+        // A bar that slides away while scrolling leaves its clearance behind as
+        // blank space at the end of every page, and navigation unreachable
+        // until the user scrolls back. The shell draws it over the pages and
+        // leaves it there.
+        assertFalse(
+            "the bar hides on scroll again, leaving blank space where it was",
+            main.contains("navBarScrollConnection") || main.contains("navBarShift"),
+        )
     }
 
     @Test

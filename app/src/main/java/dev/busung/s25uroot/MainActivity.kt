@@ -39,6 +39,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -60,7 +61,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -81,6 +81,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
@@ -185,7 +186,6 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -203,7 +203,10 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontFamily
@@ -544,15 +547,6 @@ class MainActivity : ComponentActivity() {
     private fun saveBackendChoice(flavor: KernelSuFlavor) {
         AppPreferences.setKernelsuFlavor(this, flavor)
         kernelsuFlavor = flavor
-        val rebootNeeded = AppPreferences.loadedFlavor(this) != null || RootStatusProbe.isActiveQuick()
-        Toast.makeText(
-            this,
-            getString(
-                if (rebootNeeded) R.string.backend_choice_reboot else R.string.backend_choice_saved,
-                flavor.label,
-            ),
-            Toast.LENGTH_LONG,
-        ).show()
     }
 
     /**
@@ -672,8 +666,29 @@ private const val KERNEL_SU_HOME_URL = "https://kernelsu.org/"
 private const val SHIZUKU_MANAGER_PACKAGE = "moe.shizuku.manager"
 private const val SHIZUKU_MANAGER_URL = "https://github.com/thedjchi/Shizuku/releases/"
 
+/**
+ * Every Shizuku implementation worth opening: the stock manager package, the
+ * launcher-bearing privileged.api package the maintained forks ship their UI
+ * in (thedjchi fork, Shizuku Next, alternate builds of Shizako/ShizukuPlus),
+ * and each fork's own applicationId (awesome-shizuku's implementation list).
+ * Order is by launcher presence, not by fork, so whichever is installed here
+ * wins; forks sharing the privileged.api id are covered by that entry.
+ */
+private val SHIZUKU_LAUNCHER_PACKAGES = listOf(
+    ShizukuIntentStarter.SHIZUKU_PACKAGE,
+    SHIZUKU_MANAGER_PACKAGE,
+    "eu.darken.porter", // Porter
+    "com.hamondev.shevery", // shevery
+    "com.churan.shizako", // Shizako
+    "af.shizuku.plus.api", // ShizukuPlus
+    "roro.stellar.manager", // Stellar
+    "xeonleon.xhizuku", // Xhizuku
+)
+
 private fun openShizukuManager(context: Context) {
-    val launch = context.packageManager.getLaunchIntentForPackage(SHIZUKU_MANAGER_PACKAGE)
+    val launch = SHIZUKU_LAUNCHER_PACKAGES.firstNotNullOfOrNull { pkg ->
+        context.packageManager.getLaunchIntentForPackage(pkg)
+    }
     if (launch != null) {
         context.startActivity(launch)
     } else {
@@ -1121,19 +1136,6 @@ private fun RootApp(
         )
     }
 
-    // The bar's own two states, both decided here because both are the shell's: whether it is away, and how
-    // far it travels to get there - which is its own height, known only once it has been laid out.
-    var navBarHidden by remember { mutableStateOf(false) }
-    var navBarHeight by remember { mutableStateOf(0.dp) }
-    val navBarShift by animateDpAsState(
-        targetValue = if (navBarHidden) navBarHeight else 0.dp,
-        label = "navBarShift",
-    )
-    // A page change brings it back: the pages keep their own scroll states and are rebuilt at the top when
-    // one is switched to, so a bar that stayed away would be away over a list that has nowhere to go.
-    LaunchedEffect(selectedPage) { navBarHidden = false }
-    val density = LocalDensity.current
-
     // Declared by the shell rather than by a page, because two pages read the phone's state and both
     // go stale on the same event: coming back to the foreground. A manager is installed by another
     // app's installer, a Shizuku grant is made in another app, and each page that kept its own counter
@@ -1165,11 +1167,6 @@ private fun RootApp(
             AnimatedContent(
                 targetState = selectedPage,
                 label = "page",
-                // The pages only. The sheets and dialogs are drawn outside this one, and scrolling a list
-                // inside one of them is not a page moving under the bar.
-                modifier = Modifier.nestedScroll(
-                    remember { navBarScrollConnection { hidden -> navBarHidden = hidden } },
-                ),
             ) { page ->
                 when (page) {
                     AppPage.Overview -> OverviewPage(
@@ -1188,6 +1185,8 @@ private fun RootApp(
                         onStartArmedRetry = onStartArmedRetry,
                         onCancelArmedRetry = onCancelArmedRetry,
                         onOpenSettings = { selectedPage = AppPage.Settings },
+                        kernelsuFlavor = kernelsuFlavor,
+                        onKernelsuFlavorChanged = onKernelsuFlavorChanged,
                         // Opened from the button rather than from a shortcut, so there is no attempt
                         // behind it to report on.
                         onOpenReboot = {
@@ -1281,15 +1280,9 @@ private fun RootApp(
                 clickHaptic(view)
                 selectedPage = page
             },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                // Measured rather than assumed: the bar carries the navigation inset, and this has no idea
-                // how tall that is. Its own height is also exactly how far it has to travel to be out of the
-                // way, so the pill ends below the screen edge rather than peeking at the bottom of it.
-                .onGloballyPositioned { coordinates ->
-                    navBarHeight = with(density) { coordinates.size.height.toDp() }
-                }
-                .offset(y = navBarShift),
+            // Always pinned: the bar stays put on every page and at every
+            // scroll position, so navigation is reachable without scrolling back.
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
 }
@@ -1336,10 +1329,11 @@ private fun AppVersionText(
  * whatever a page keeps in its bottom corner. One value for both, because the two have to clear the same
  * pill - and a list left out of the count is a last row you can only read by scrolling it under the bar.
  *
- * The sum: the pill is 64dp tall (48dp items inside 8dp of padding), it stands 10dp off the navigation
- * inset, and this leaves another 10dp of air above it.
+ * The sum: just the pill itself, 64dp tall (48dp items inside 8dp of padding). It stands 10dp off the
+ * navigation inset inside its own box, and pages add their own 20dp of bottom content padding on top of
+ * this value, which leaves 10dp of air above the pill with nothing spare below the last row.
  */
-internal val NAV_BAR_HEIGHT = 84.dp
+internal val NAV_BAR_HEIGHT = 64.dp
 
 @Composable
 private fun AppNavBar(
@@ -1464,6 +1458,8 @@ private fun OverviewPage(
     onInstall: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenReboot: () -> Unit,
+    kernelsuFlavor: KernelSuFlavor,
+    onKernelsuFlavorChanged: (KernelSuFlavor) -> Unit,
     /**
      * Bumped by every return to the foreground, and owned by the shell rather than by this page.
      *
@@ -1475,6 +1471,9 @@ private fun OverviewPage(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    var showFlavorMenu by remember { mutableStateOf(false) }
+    var flavorMenuTop by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     // Read live, because these change without this screen doing anything: Shizuku hands out its binder
     // after it starts, a grant can be made or revoked in the Shizuku app, KernelSU is loaded per boot,
     // and a manager app can be installed or removed - and the one thing that changes all of them at
@@ -1495,7 +1494,6 @@ private fun OverviewPage(
     }
     // Reachable from here as well as from Settings: the version and the links are what a reader wants
     // after a run, which is the one thing this screen is about.
-    var showAbout by remember { mutableStateOf(false) }
     // A report is two dozen readings and a log file, so the row says it is working rather than looking
     // like a tap that did nothing.
     LaunchedEffect(installState.phase, resumeTick) {
@@ -1528,12 +1526,13 @@ private fun OverviewPage(
         listState = rememberPageListState(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
+        bottomButtonClearance = false,
     ) {
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 54.dp, bottom = 14.dp),
+                    .padding(top = 8.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -1556,6 +1555,27 @@ private fun OverviewPage(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                     )
+                }
+                // Check for updates, beside the power menu: it is about this build, whose label is in
+                // this same header, and a tap either checks or installs what the check found.
+                IconButton(
+                    onClick = {
+                        clickHaptic(view)
+                        val status = updateStatus
+                        if (status is UpdateStatus.Available) onStartDownload(status.info)
+                        else if (!status.busy) onCheckForUpdate()
+                    },
+                    enabled = !updateStatus.busy,
+                ) {
+                    if (updateStatus.busy) {
+                        LoadingIndicator(modifier = Modifier.size(22.dp))
+                    } else {
+                        Icon(
+                            Icons.Rounded.SystemUpdate,
+                            contentDescription = stringResource(R.string.updater_check),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
                 // Where the KernelSU manager keeps its own power menu, and for the same reason: a way out
                 // of the running Android is not a setting, it is the thing you reach for while looking at
@@ -1590,7 +1610,65 @@ private fun OverviewPage(
                 )
             }
         }
-        item { InstallStatusCard(installState, readiness.managers, onInstall) }
+        item { InstallStatusCard(installState, readiness.managers, kernelsuFlavor, onInstall) }
+        item {
+            // The flavour the next run stages, beside the card that says whether
+            // it is loaded: choosing it here saves the trip into Settings, and
+            // saving a choice only writes the preference (the dialog says when
+            // a restart is needed to take effect).
+            Card(
+                onClick = {
+                    clickHaptic(view)
+                    showFlavorMenu = true
+                },
+                enabled = !installState.busy,
+                modifier = Modifier.fillMaxWidth().animateContentSize()
+                    .onGloballyPositioned { coordinates ->
+                        flavorMenuTop = with(density) { coordinates.positionInWindow().y.toDp() }
+                    },
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Security,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_ksu_flavor),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            stringResource(kernelsuFlavor.summaryRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            // Two lines so longer flavour summaries (KowSU,
+                            // FinaSU) show in full instead of ellipsising.
+                            maxLines = 2,
+                        )
+                    }
+                    Text(
+                        kernelsuFlavor.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(
+                        Icons.Rounded.ArrowDropDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         // Above the readiness card, because it is about something that already happened rather than
         // something to check, and it is the only account of a restart the user asked for: the dialog
         // that started it could only say the request was made.
@@ -1614,43 +1692,21 @@ private fun OverviewPage(
                 )
             }
         }
-        item { ReadinessCard(readiness, onOpenSettings) }
-        item { DeviceCard(device) }
-        // The rows that do something rather than report something, and they come last for that
-        // reason: everything above answers "what is this phone doing", these answer "what else is
-        // there to do". Logs is not repeated here - the bar at the bottom already goes there.
-        //
-        // Check for updates lives here rather than in Settings because this is the screen it is about:
-        // the version and the build label were already here, the update banner already appears here, and
-        // the check was the one piece of it behind a section that had to be opened first. One group, so
-        // the last thing on the page is not the one list made of two floating cards.
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                HomeLinkRow(
-                    icon = Icons.Rounded.SystemUpdate,
-                    title = stringResource(R.string.updater_check),
-                    position = SettingsCardPosition.Top,
-                    value = updateRowValue(updateStatus),
-                    busy = updateStatus.busy,
-                    onClick = {
-                        // The settings card's own rule: a check is what this row is for, and once there
-                        // is something to install, a tap installs rather than checking again.
-                        val status = updateStatus
-                        if (status is UpdateStatus.Available) onStartDownload(status.info)
-                        else if (!status.busy) onCheckForUpdate()
-                    },
-                )
-                HomeLinkRow(
-                    icon = Icons.Rounded.Info,
-                    title = stringResource(R.string.about),
-                    position = SettingsCardPosition.Bottom,
-                    onClick = { showAbout = true },
-                )
-            }
-        }
+        item { HomeInfoTabs(readiness, device, onOpenSettings) }
+        // Check for updates lives in the header beside the power menu, and About
+        // in Settings: Home ends at the status panels.
     }
-    if (showAbout) {
-        AboutDialog(onDismiss = { showAbout = false })
+    if (showFlavorMenu) {
+        SideChoiceMenu(
+            choices = KernelSuFlavor.entries.map { it.label },
+            selectedIndex = KernelSuFlavor.entries.indexOf(kernelsuFlavor).coerceAtLeast(0),
+            topOffset = flavorMenuTop,
+            onSelected = { index ->
+                showFlavorMenu = false
+                onKernelsuFlavorChanged(KernelSuFlavor.entries[index])
+            },
+            onDismiss = { showFlavorMenu = false },
+        )
     }
 }
 
@@ -1895,18 +1951,6 @@ private fun HomeLinkRow(
     }
 }
 
-/** What the updates row says it is doing, in the one line a home row has room for. */
-@Composable
-private fun updateRowValue(status: UpdateStatus): String = when (status) {
-    is UpdateStatus.Available ->
-        stringResource(R.string.updater_available_body_short, status.info.versionName)
-    is UpdateStatus.Downloading -> stringResource(R.string.updater_downloading)
-    is UpdateStatus.Checking -> stringResource(R.string.updater_checking)
-    is UpdateStatus.UpToDate -> stringResource(R.string.updater_up_to_date)
-    is UpdateStatus.Failed -> stringResource(R.string.updater_failed)
-    UpdateStatus.Idle -> ""
-}
-
 /**
  * The one-shot retry, on screen from the moment it is armed until it is used or cancelled.
  *
@@ -2088,6 +2132,7 @@ private val RESIDUE_LIST_MAX = 300.dp
 private fun InstallStatusCard(
     installState: InstallUiState,
     managers: ManagerPresence?,
+    selectedFlavor: KernelSuFlavor,
     onInstall: () -> Unit,
 ) {
     val verdict = verdictColors(runVerdict(installState.phase, installState.busy))
@@ -2095,14 +2140,15 @@ private fun InstallStatusCard(
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val uriHandler = LocalUriHandler.current
-    // Read here rather than passed in, because the card has to name whichever KernelSU the app is set
-    // to: the two managers are different apps with different packages and only one of them is the one
-    // a finished run leaves needing to be opened.
-    val managerFlavor = remember(installState) { AppPreferences.kernelsuFlavor(context) }
+    // Passed in, not read from prefs here: Compose skips this card when its
+    // parameters are unchanged, so a pref read inside it would keep naming
+    // the previous flavour after a Home-picker change. As a parameter, a
+    // selection change is exactly what forces it to recompose.
+    val managerFlavor = selectedFlavor
     // The backend actually loaded this boot wins over the setting: after a run the setting may have
     // moved on while the kernel still carries what was loaded, and the card must name that, open its
     // manager, and offer its install — not the newly selected one.
-    val displayFlavor = remember(installState) { AppPreferences.loadedFlavor(context) ?: managerFlavor }
+    val displayFlavor = AppPreferences.loadedFlavor(context) ?: managerFlavor
     val managerInstalled = managers?.installed(displayFlavor)
     Card(
         onClick = {
@@ -2187,7 +2233,9 @@ private fun InstallStatusCard(
                             null -> stringResource(R.string.readiness_manager_checking)
                         }
                         InstallPhase.Failed -> stringResource(R.string.install_tap_retry)
-                        else -> stringResource(R.string.install_tap_start)
+                        // The install prompt names the flavour the next run will
+                        // stage (the selection), not the one this boot loaded.
+                        else -> stringResource(R.string.install_tap_start_flavor, managerFlavor.label)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.86f),
@@ -2211,8 +2259,91 @@ private fun InstallStatusCard(
  * device's history - a phone that was rooted yesterday reads as not loaded, which is the reason root on
  * boot exists.
  */
+/**
+ * Status and device, as two tabs of one card.
+ *
+ * Stacked, the readiness card (one row per manager flavour) and the device
+ * card pushed Home past one screen, so the last rows always sat in a scroll
+ * the page did not otherwise need. As tabs only one is on screen at a time:
+ * the verdict card above keeps the run state in view either way, and each
+ * tab is the card it replaces, unchanged.
+ */
 @Composable
-private fun ReadinessCard(readiness: Readiness, onOpenSettings: () -> Unit) {
+private fun HomeInfoTabs(readiness: Readiness, device: DeviceSnapshot, onOpenSettings: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val view = LocalView.current
+    Card(
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Fill-width connected toggle buttons (same pattern as
+            // ThemeModeSelector): compact single row instead of the
+            // tall stacked icon-over-text TabRow.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            ) {
+                ToggleButton(
+                    checked = tab == 0,
+                    onCheckedChange = {
+                        clickHaptic(view)
+                        tab = 0
+                    },
+                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                    colors = ToggleButtonDefaults.toggleButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ),
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Security,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.readiness), maxLines = 1)
+                }
+                ToggleButton(
+                    checked = tab == 1,
+                    onCheckedChange = {
+                        clickHaptic(view)
+                        tab = 1
+                    },
+                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                    colors = ToggleButtonDefaults.toggleButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ),
+                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Memory,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.device), maxLines = 1)
+                }
+            }
+            if (tab == 0) {
+                ReadinessContent(readiness, onOpenSettings)
+            } else {
+                DeviceContent(device)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadinessContent(readiness: Readiness, onOpenSettings: () -> Unit) {
     val view = LocalView.current
     val context = LocalContext.current
     // The backend actually loaded this boot, so the row names ReSukiSU rather
@@ -2226,60 +2357,110 @@ private fun ReadinessCard(readiness: Readiness, onOpenSettings: () -> Unit) {
             null
         }
     }
-    Card(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(stringResource(R.string.readiness), style = MaterialTheme.typography.titleMedium)
-            InfoRow(
-                icon = Icons.Rounded.Security,
-                label = activeFlavorLabel ?: stringResource(R.string.readiness_kernelsu),
-                value = stringResource(
-                    when (readiness.kernelSu) {
-                        KernelSuStatus.Active -> R.string.readiness_ksu_active
-                        KernelSuStatus.NotLoaded -> R.string.readiness_ksu_not_loaded
-                        KernelSuStatus.Unreadable -> R.string.readiness_ksu_unreadable
-                    },
-                ),
-                onClick = {
-                    clickHaptic(view)
-                    onOpenSettings()
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // No tap here: this row only reports, and its status sits on the
+        // right like the manager versions below it.
+        StatusRow(
+            icon = Icons.Rounded.Security,
+            label = activeFlavorLabel ?: stringResource(R.string.readiness_kernelsu),
+            value = stringResource(
+                when (readiness.kernelSu) {
+                    KernelSuStatus.Active -> R.string.readiness_ksu_active
+                    KernelSuStatus.NotLoaded -> R.string.readiness_ksu_not_loaded
+                    KernelSuStatus.Unreadable -> R.string.readiness_ksu_unreadable
                 },
-            )
-            InfoRow(
-                icon = Icons.Rounded.Terminal,
-                label = stringResource(R.string.readiness_shizuku),
-                value = stringResource(
-                    when (readiness.shizuku) {
-                        ShizukuAvailability.Ready -> R.string.settings_shizuku_state_running
-                        ShizukuAvailability.WithoutPermission ->
-                            R.string.settings_shizuku_state_needs_permission
-                        ShizukuAvailability.NotRunning -> R.string.readiness_shizuku_not_running
-                    },
-                ),
-                onClick = {
-                    clickHaptic(view)
-                    onOpenSettings()
+            ),
+            valueIsPrimary = readiness.kernelSu == KernelSuStatus.Active,
+            onClick = null,
+        )
+        StatusRow(
+            icon = Icons.Rounded.Terminal,
+            label = stringResource(R.string.readiness_shizuku),
+            value = stringResource(
+                when (readiness.shizuku) {
+                    ShizukuAvailability.Ready -> R.string.settings_shizuku_state_running
+                    ShizukuAvailability.WithoutPermission ->
+                        R.string.settings_shizuku_state_needs_permission
+                    ShizukuAvailability.NotRunning -> R.string.readiness_shizuku_not_running
                 },
+            ),
+            valueIsPrimary = readiness.shizuku == ShizukuAvailability.Ready,
+            // The row is about Shizuku itself, so it opens Shizuku (its
+            // start/grant controls live there), not this app's Settings.
+            onClick = { openShizukuManager(context) },
+        )
+        // One row per project, from the same list the flavour picker offers: the manager a run
+        // leaves the phone needing is the one for the flavour it loaded, and a project added to
+        // that list gets a row here without a second edit to remember.
+        for (flavor in KernelSuFlavor.entries) {
+            ManagerRow(
+                label = stringResource(R.string.readiness_manager_row, flavor.label),
+                flavor = flavor,
+                manager = readiness.managers?.manager(flavor),
+                checking = readiness.managers == null,
             )
-            // One row per project, from the same list the flavour picker offers: the manager a run
-            // leaves the phone needing is the one for the flavour it loaded, and a project added to
-            // that list gets a row here without a second edit to remember.
-            for (flavor in KernelSuFlavor.entries) {
-                ManagerRow(
-                    label = stringResource(R.string.readiness_manager_row, flavor.label),
-                    installed = readiness.managers?.installed(flavor),
-                    onClick = onOpenSettings,
-                )
-            }
         }
+    }
+}
+
+/**
+ * A Status row with its reading on the right, like the manager versions below it.
+ *
+ * [onClick] null is a row that only reports: drawn the same, but with nothing to open.
+ */
+@Composable
+private fun StatusRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    valueIsPrimary: Boolean,
+    onClick: (() -> Unit)?,
+) {
+    val view = LocalView.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable {
+                            clickHaptic(view)
+                            onClick()
+                        }
+                } else {
+                    Modifier
+                },
+            ),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (valueIsPrimary) {
+                // A working status reads green, distinct from the theme
+                // accent used for manager versions beside it.
+                Color(0xFF4CAF50)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -2291,54 +2472,86 @@ private fun ReadinessCard(readiness: Readiness, onOpenSettings: () -> Unit) {
  * is a phone whose install has not been run yet - or whose manager is simply the other flavour's.
  */
 @Composable
-private fun ManagerRow(label: String, installed: Boolean?, onClick: () -> Unit) {
+private fun ManagerRow(
+    label: String,
+    flavor: KernelSuFlavor,
+    manager: InstalledManager?,
+    checking: Boolean,
+) {
     val view = LocalView.current
-    InfoRow(
-        icon = Icons.Rounded.SystemUpdate,
-        label = label,
-        value = stringResource(
-            when (installed) {
-                true -> R.string.readiness_installed
-                false -> R.string.readiness_not_installed
-                null -> R.string.readiness_manager_checking
+    val context = LocalContext.current
+    // The version sits on the right when there is one to show: it is the one
+    // fact about an installed manager this row adds beyond the label, and
+    // beside the label is where a reader looks for it. No readable version
+    // falls back to saying so plainly.
+    val build = manager?.takeIf { it.flavor?.rollingManagerRelease == true }?.buildNumber
+    val version = versionWithBuild(manager?.versionName, build)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable {
+                clickHaptic(view)
+                // A manager row opens that manager (or its download when none
+                // is installed), like the status card above it - it is not a
+                // shortcut into Settings.
+                KernelSuManager.open(context, flavor) { message ->
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                }
             },
-        ),
-        onClick = {
-            clickHaptic(view)
-            onClick()
-        },
-    )
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Rounded.SystemUpdate,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = when {
+                checking -> stringResource(R.string.readiness_manager_checking)
+                manager == null -> stringResource(R.string.readiness_not_installed)
+                version != null -> version
+                else -> stringResource(R.string.readiness_installed)
+            },
+            style = MaterialTheme.typography.labelLarge,
+            color = if (version != null) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
-private fun DeviceCard(device: DeviceSnapshot) {
+private fun DeviceContent(device: DeviceSnapshot) {
     val view = LocalView.current
     var kernelExpanded by remember { mutableStateOf(false) }
-    Card(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            InfoRow(Icons.Rounded.Memory, stringResource(R.string.device), "${device.manufacturer} ${device.model} (${device.device})")
-            InfoRow(Icons.Rounded.Code, stringResource(R.string.firmware), device.buildId)
-            InfoRow(Icons.Rounded.Info, stringResource(R.string.system), "Android ${device.androidRelease} (API ${device.sdk})")
-            InfoRow(
-                icon = Icons.Rounded.Info,
-                label = stringResource(R.string.kernel),
-                value = if (kernelExpanded) device.kernelVersionFull else device.kernelRelease,
-                onClick = {
-                    clickHaptic(view)
-                    kernelExpanded = !kernelExpanded
-                },
-            )
-            InfoRow(Icons.Rounded.Security, stringResource(R.string.system_abi), "${device.abi} (${device.pageSize / 1024}K)")
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        InfoRow(Icons.Rounded.Memory, stringResource(R.string.device), "${device.manufacturer} ${device.model} (${device.device})")
+        InfoRow(Icons.Rounded.Code, stringResource(R.string.firmware), device.buildId)
+        InfoRow(Icons.Rounded.Info, stringResource(R.string.system), "Android ${device.androidRelease} (API ${device.sdk})")
+        InfoRow(
+            icon = Icons.Rounded.Info,
+            label = stringResource(R.string.kernel),
+            value = if (kernelExpanded) device.kernelVersionFull else device.kernelRelease,
+            onClick = {
+                clickHaptic(view)
+                kernelExpanded = !kernelExpanded
+            },
+        )
+        InfoRow(Icons.Rounded.Security, stringResource(R.string.system_abi), "${device.abi} (${device.pageSize / 1024}K)")
     }
 }
 
@@ -3045,8 +3258,17 @@ private fun HistoryDetail(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ),
             ) {
+                val workingColor = if (isSystemInDarkTheme()) Color(0xFF7BD88F) else Color(0xFF1E7B34)
+                val errorColor = MaterialTheme.colorScheme.error
+                val coloredLog = remember(entry.log, workingColor, errorColor) {
+                    coloredLogLines(entry.log, workingColor, errorColor)
+                }
                 Text(
-                    text = entry.log.ifBlank { stringResource(R.string.history_log_empty) },
+                    text = if (entry.log.isBlank()) {
+                        androidx.compose.ui.text.AnnotatedString(stringResource(R.string.history_log_empty))
+                    } else {
+                        coloredLog
+                    },
                     modifier = Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
@@ -3432,14 +3654,54 @@ private fun LogEntryRow(entry: AppLogEntry) {
             )
         }
         Text(
-            text = entry.message,
+            text = highlightedLogMessage(entry),
             style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,
-            color = if (entry.level == AppLogLevel.Warn || entry.level == AppLogLevel.Error) {
-                color
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
+        )
+    }
+}
+
+/** Error lines read red and Warn lines amber, in both themes, at a glance. */
+private val LOG_ERROR_RED = Color(0xFFFF5252)
+private val LOG_WARN_AMBER = Color(0xFFFFA726)
+
+/**
+ * [LogEntryRow]'s message with its emphases applied.
+ *
+ * Error and Warn lines are the important ones, so the whole message is
+ * emphasised: bold red for errors, bold amber for warnings. Ordinary
+ * Debug/Info lines keep the level base colour, with only the leading
+ * method/module/feature name ([logHighlight]) in bold accent - a module
+ * named mid-sentence stays plain.
+ */
+@Composable
+private fun highlightedLogMessage(entry: AppLogEntry) = buildAnnotatedString {
+    val emphasized = entry.level == AppLogLevel.Error || entry.level == AppLogLevel.Warn
+    val baseColor = when (entry.level) {
+        AppLogLevel.Error -> LOG_ERROR_RED
+        AppLogLevel.Warn -> LOG_WARN_AMBER
+        AppLogLevel.Debug -> MaterialTheme.colorScheme.onSurfaceVariant
+        AppLogLevel.Info -> MaterialTheme.colorScheme.onSurface
+    }
+    withStyle(
+        SpanStyle(
+            color = baseColor,
+            fontWeight = if (emphasized) FontWeight.Bold else null,
+        ),
+    ) {
+        append(entry.message)
+    }
+    logHighlight(entry.message)?.let { highlight ->
+        addStyle(
+            SpanStyle(
+                // On an emphasised line the whole text already carries the
+                // level colour and weight; the leading span keeps that
+                // colour instead of fighting it with the accent.
+                color = if (emphasized) baseColor else MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            ),
+            highlight.start,
+            highlight.end,
         )
     }
 }
@@ -3448,8 +3710,8 @@ private fun LogEntryRow(entry: AppLogEntry) {
 private fun logLevelColor(level: AppLogLevel): Color = when (level) {
     AppLogLevel.Debug -> MaterialTheme.colorScheme.onSurfaceVariant
     AppLogLevel.Info -> MaterialTheme.colorScheme.primary
-    AppLogLevel.Warn -> MaterialTheme.colorScheme.tertiary
-    AppLogLevel.Error -> MaterialTheme.colorScheme.error
+    AppLogLevel.Warn -> LOG_WARN_AMBER
+    AppLogLevel.Error -> LOG_ERROR_RED
 }
 
 @Composable
@@ -3566,7 +3828,7 @@ private fun SettingsPage(
     val scope = rememberCoroutineScope()
     // Settings follow the existing firmware/method match, not the Android version label.
     // S24 Ultra is the only family this build carries: the settings the
-    // AZHL branch gated (boot settle, run limits, required Shizuku) apply
+    // The branch gated by the S24 family (boot settle, run limits, required Shizuku) applies
     // to its UMH runs the same way, and there is no DirtyFrag device here.
     val isAzhlDevice = Ezk1Port.matches(device)
     val isDfDevice = false
@@ -3586,6 +3848,7 @@ private fun SettingsPage(
     // check that has not answered must not look like a check that found nothing.
     var residue by remember { mutableStateOf<ResidueReport?>(null) }
     var showResidueDialog by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val report = withContext(Dispatchers.IO) { StagedResidue.read() }
         residue = report
@@ -3749,6 +4012,10 @@ private fun SettingsPage(
             onDismiss = { showResidueDialog = false },
             onRead = { report -> residue = report },
         )
+    }
+
+    if (showAbout) {
+        AboutDialog(onDismiss = { showAbout = false })
     }
 
     if (showPayloadModeDialog) {
@@ -4636,46 +4903,6 @@ private fun SettingsPage(
                                 ?: AppPreferences.payloadKernelSuVersion(context, kernelsuFlavor),
                     running = comparableVersion,
                 )
-                SettingsCard(
-                    icon = Icons.Rounded.VerifiedUser,
-                    title = stringResource(R.string.settings_manager),
-                    // The version is the row's own value, so the description does not repeat it - it
-                    // says what that number is. The one thing it adds is the name of a manager whose own
-                    // name is not this flavour's: a spoofed build rewrites its package to words that
-                    // change on every release, and its label is then the only thing on the phone that
-                    // says which manager this is. Showing it where it says nothing would be the same
-                    // duplication the version used to be.
-                    description = when {
-                        managerChecking -> stringResource(R.string.readiness_manager_checking)
-                        manager == null ->
-                            stringResource(R.string.settings_manager_summary, offeredManagerVersion)
-                        managerNameWorthShowing(manager, kernelsuFlavor) ->
-                            stringResource(R.string.settings_manager_summary_named, manager.label)
-                        // The value band is empty here, so the description cannot be one that promises a
-                        // number is on the row - which is the state a package that would not answer for
-                        // its own version leaves: installed, and unreadable about it.
-                        managerVersion == null ->
-                            stringResource(R.string.settings_manager_summary_unreadable)
-                        else -> stringResource(R.string.settings_manager_summary_installed)
-                    },
-                    // What is on the phone, not what the app would install: the offered version is
-                    // the row below this one, and the two were the same number in the same place
-                    // until a manager from another line could be installed without the app noticing.
-                    // Nothing installed is nothing to show - filling the band with the offered version
-                    // put a number on this row that the phone did not have, and put it there twice with
-                    // the description above it.
-                    value = managerRowValue(installedManager),
-                    position = SettingsCardPosition.Middle,
-                    // Opens whatever manager is on the phone, of whatever version; the download is
-                    // only offered when there is none. Nothing here rejects a version the user
-                    // installed themselves, which is the point of not pinning this.
-                    onClick = {
-                        clickHaptic(view)
-                        KernelSuManager.open(context, kernelsuFlavor) { message ->
-                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
                 // The pair as two readings rather than as a sentence. A mismatch is the one thing this
                 // screen could never see: any manager talks to the loaded module over KernelSU's
                 // socket, so a manager from one line against a kernel from another installs and runs
@@ -4938,6 +5165,13 @@ private fun SettingsPage(
             }
         }
 
+        item {
+            HomeLinkRow(
+                icon = Icons.Rounded.Info,
+                title = stringResource(R.string.about),
+                onClick = { showAbout = true },
+            )
+        }
     }
 }
 

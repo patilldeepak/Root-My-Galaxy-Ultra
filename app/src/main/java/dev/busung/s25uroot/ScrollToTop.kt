@@ -66,6 +66,13 @@ internal fun PageList(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    /**
+     * Whether the end of the list also keeps room for the back-to-top button.
+     * The navigation-pill clearance always applies; a page whose content
+     * barely scrolls (Home) passes false so the end of the list is not a
+     * long blank strip under the last card.
+     */
+    bottomButtonClearance: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -77,7 +84,8 @@ internal fun PageList(
                 start = contentPadding.calculateStartPadding(layoutDirection),
                 top = contentPadding.calculateTopPadding(),
                 end = contentPadding.calculateEndPadding(layoutDirection),
-                bottom = contentPadding.calculateBottomPadding() + pageBottomClearance(NAV_BAR_HEIGHT),
+                bottom = contentPadding.calculateBottomPadding() +
+                    if (bottomButtonClearance) pageBottomClearance(NAV_BAR_HEIGHT) else NAV_BAR_HEIGHT,
             ),
             verticalArrangement = verticalArrangement,
             content = content,
@@ -143,10 +151,13 @@ internal fun PageColumn(
             verticalArrangement = verticalArrangement,
         ) {
             content()
-            // The room the button and the bar take, as the column's own last item: it has to be inside the
-            // scroll, or the page could not be scrolled far enough to bring its end above the bar.
+            // Just the bar's own height plus a little air above it, as the column's own last item:
+            // it has to be inside the scroll, or the page could not be scrolled far enough to bring
+            // its end above the bar. No button clearance here - the button sits in the corner above
+            // the bar's right end, and the log's last lines clear it by sliding under it briefly
+            // while scrolling, not by a permanent blank strip.
             if (barHeight > 0.dp) {
-                Spacer(Modifier.height(barHeight + BACK_TO_TOP_CLEARANCE))
+                Spacer(Modifier.height(barHeight + 10.dp))
             }
         }
         BackToTopFab(
@@ -226,9 +237,10 @@ private fun BackToTopButton(
 /**
  * What the button takes of a list's own bottom padding.
  *
- * A small button is 40dp and sits 20dp off the edge, so this leaves the last row a little air above it.
+ * A small button is 40dp; this leaves the last row 10dp of air above it (the button's own 20dp edge
+ * padding is added by pageBottomInset, on top of the bar height).
  */
-private val BACK_TO_TOP_CLEARANCE = 72.dp
+private val BACK_TO_TOP_CLEARANCE = 50.dp
 
 /**
  * The room a page's last row keeps under it: the button's clearance, plus the bar the button now sits above.

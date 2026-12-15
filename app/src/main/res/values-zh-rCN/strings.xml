@@ -34,7 +34,7 @@
     <string name="appearance">外观</string>
     <string name="settings_section_payloads">载荷管理</string>
     <string name="bundled_payloads_title">内置 root 载荷</string>
-    <string name="bundled_payloads_description">包含适用于 Galaxy S26 Ultra 各型号的 KernelSU、KernelSU-Next、BakaSU、KowSU 和 SukiSU Nova。</string>
+    <string name="bundled_payloads_description">包含适用于 Galaxy S24 Ultra 各型号的 KernelSU、KernelSU-Next、BakaSU、KowSU 和 SukiSU Nova。</string>
     <string name="bundled_payloads_included">已包含</string>
     <string name="settings_section_run">运行管理</string>
     <string name="settings_section_shizuku">Shizuku 管理</string>
@@ -882,7 +882,7 @@
     <string name="settings_profile_unavailable">不适用于此固件</string>
     <string name="settings_plan_backend">已选择的后端</string>
     <string name="settings_plan_method">获取 root 的方式</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">无法用于此设备</string>
     <string name="settings_plan_transport_azhl">Shizuku（必需）</string>

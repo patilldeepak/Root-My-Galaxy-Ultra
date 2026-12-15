@@ -29,7 +29,7 @@ internal fun BackendChoiceDialog(onChoose: (KernelSuFlavor) -> Unit) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = KernelSuFlavor.fromId(selectedId)
     val device = remember { DeviceSnapshot.current() }
-    val isAzhlDevice = AzhlPort.identity.matches(device)
+    val isS24Device = Ezk1Port.matches(device)
     AlertDialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
@@ -37,7 +37,7 @@ internal fun BackendChoiceDialog(onChoose: (KernelSuFlavor) -> Unit) {
         text = {
             Column {
                 Text(
-                    if (isAzhlDevice) stringResource(R.string.backend_choice_explanation_azhl)
+                    if (isS24Device) stringResource(R.string.backend_choice_explanation_azhl)
                     else stringResource(R.string.backend_choice_explanation, device.model, device.incremental),
                 )
                 Column(Modifier.selectableGroup()) {

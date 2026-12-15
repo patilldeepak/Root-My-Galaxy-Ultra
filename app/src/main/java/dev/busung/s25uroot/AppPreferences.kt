@@ -242,7 +242,7 @@ object AppPreferences {
      * the recovery actions, keeping the modules out of the way) reads the same answer, so it has to be
      * the same answer for all of them. A run freezes it at its start, like the transport.
      */
-    fun loadKernelSu(context: Context): Boolean = true // Required by the integrated AZHL loader.
+    fun loadKernelSu(context: Context): Boolean = true // Required by the integrated UMH loader.
 
     fun setLoadKernelSu(context: Context, enabled: Boolean) {
         prefs(context).edit()

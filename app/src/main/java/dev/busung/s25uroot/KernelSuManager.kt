@@ -43,37 +43,6 @@ internal data class ManagerIdentity(
     val spoofed: Boolean,
 )
 
-/**
- * Whether an installed manager's own label says anything the row does not already say.
- *
- * It does not for the manager a flavour publishes: its label is the flavour's own name, which the row
- * above the version already carries, so printing it under the title would be the version's duplication
- * moved to a different word. It does for a manager that does not publish this name - KernelSU-Next's
- * spoofed build rewrites its package to three random words per release, and its label is then the only
- * thing on the phone that identifies it.
- *
- * Pure, and case-insensitive because a label is the app's own text: `KernelSU` and `kernelsu` are the
- * same name, and only one of them is the one this app chose.
- */
-internal fun managerNameWorthShowing(installed: InstalledManager, flavor: KernelSuFlavor): Boolean =
-    !installed.label.trim().equals(flavor.label, ignoreCase = true)
-
-/**
- * The Manager row's value band: the version on the phone, and an empty band when there is none.
- *
- * Empty rather than the version the app would install, which is the row below this one and not a fact about
- * this device. Filling it with the offered version made the row claim a number the phone did not have - and
- * with the description naming the same version to install, say it twice, which is what a reader notices
- * first about a row like this.
- *
- * A manager whose own package would not answer for its version reads the same way, and that is deliberate:
- * the row says what is known, and "installed, version unknown" is not the same fact as "3.3.0 is installed".
- */
-internal fun managerRowValue(installed: InstalledManager?): String {
-    val build = installed?.takeIf { it.flavor?.rollingManagerRelease == true }?.buildNumber
-    return versionWithBuild(installed?.versionName, build).orEmpty()
-}
-
 internal fun versionWithBuild(version: String?, build: Long?): String? = when {
     build == null -> version
     version == null -> build.toString()

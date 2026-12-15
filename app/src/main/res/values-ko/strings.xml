@@ -34,7 +34,7 @@
     <string name="appearance">화면</string>
     <string name="settings_section_payloads">페이로드 관리</string>
     <string name="bundled_payloads_title">내장 root 페이로드</string>
-    <string name="bundled_payloads_description">Galaxy S26 Ultra 모델용 KernelSU, KernelSU-Next, BakaSU, KowSU 및 SukiSU Nova가 포함되어 있습니다.</string>
+    <string name="bundled_payloads_description">Galaxy S24 Ultra 모델용 KernelSU, KernelSU-Next, BakaSU, KowSU 및 SukiSU Nova가 포함되어 있습니다.</string>
     <string name="bundled_payloads_included">포함됨</string>
     <string name="settings_section_run">실행 관리</string>
     <string name="settings_section_shizuku">Shizuku 관리</string>
@@ -882,7 +882,7 @@
     <string name="settings_profile_unavailable">이 펌웨어에 사용할 수 없습니다</string>
     <string name="settings_plan_backend">선택된 백엔드</string>
     <string name="settings_plan_method">Root 방법</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">이 장치에 사용할 수 없습니다</string>
     <string name="settings_plan_transport_azhl">Shizuku (필수)</string>

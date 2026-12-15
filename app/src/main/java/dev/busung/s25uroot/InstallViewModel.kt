@@ -348,7 +348,11 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                 if (!publishClaim.holds(claim)) return@launch
                 mutableState.value = InstallUiState(
                     phase = InstallPhase.Installed,
-                    message = app.getString(R.string.status_ksu_active),
+                    // The flavour this boot loaded, when one was recorded;
+                    // the generic KernelSU wording only when unknown.
+                    message = AppPreferences.loadedFlavor(app)?.let { loaded ->
+                        app.getString(R.string.status_flavor_active, loaded.label)
+                    } ?: app.getString(R.string.status_ksu_active),
                 )
                 return@launch
             }
@@ -461,7 +465,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
      */
     fun skipBootSettle() {
         if (BootSettle.elapsedMillis() >= 180_000L) bootSettleOverridden = true
-        else appendLog("AZHL requires at least three minutes after a full reboot.")
+        else appendLog("This build requires at least three minutes after a full reboot.")
     }
 
     /**
@@ -653,7 +657,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
         val initialRefusal = if (!AppPreferences.hasKernelsuFlavorChoice(app)) {
             app.getString(R.string.backend_choice_required)
         } else {
-            // The known AZHL port and kernel-compatible S26 Ultra DirtyFrag devices pass.
+            // The S24 UMH port passes.
             val snapshot = DeviceSnapshot.current()
                         if (Ezk1Port.matches(snapshot)) null
             else Ezk1Port.identityRefusal(snapshot)
@@ -776,9 +780,9 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
             var stagingSwept = false
             try {
                 activeStage = RunStage.Target
-                setPhase(InstallPhase.Checking, if (dfDevice) "Checking the bundled DirtyFrag profile" else "Checking the bundled AZHL profile")
+                setPhase(InstallPhase.Checking, "Checking the bundled profile")
                 require(dfDevice || (!withoutShizuku && AppPreferences.shizukuMode(app))) {
-                    "This AZHL build requires Shizuku started through wireless debugging (shell UID 2000)."
+                    "This build requires Shizuku started through wireless debugging (shell UID 2000)."
                 }
                 require(AppPreferences.loadKernelSu(app)) { "Loading the selected backend is part of rooting." }
                 val profile = if (selectionId == null) repository.resolveTarget(DeviceSnapshot.current(), requestedFlavor)
@@ -999,9 +1003,13 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
 
                 setPhase(
                     if (loadKernelSu) InstallPhase.Installed else InstallPhase.RootOnly,
-                    app.getString(
-                        if (loadKernelSu) R.string.status_ksu_active else R.string.status_root_only,
-                    ),
+                    // Names the flavour this run loaded, like the internal
+                    // "Run finished" line below - not a static KernelSU.
+                    if (loadKernelSu) {
+                        app.getString(R.string.status_flavor_active, profile.flavor.label)
+                    } else {
+                        app.getString(R.string.status_root_only)
+                    },
                 )
                 appendLog(
                     app.getString(
@@ -1283,7 +1291,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
             executeEzk1Exploit(payloads)
             return
         }
-        require(activeRunTransport == RunTransport.Shizuku) { "AZHL requires the Shizuku shell transport." }
+        require(activeRunTransport == RunTransport.Shizuku) { "This build requires the Shizuku shell transport." }
         val payload = payloads.exploit
         if (activeRunTransport == RunTransport.LocalAdb) {
             executeExploitOverLocalAdb(payload, payloads.kernelSu, requiresFreshP0Session, routePolicy)
@@ -1393,7 +1401,7 @@ class InstallViewModel(application: Application) : AndroidViewModel(application)
                 app.getString(R.string.error_payload_exit, exitCode, payloadExitDetail(exitCode))
             }
             require(azhlBackendVerifiedLocal(stripAnsi(rawLog), payloads.profile.flavor)) {
-                "The loader did not verify the selected AZHL backend. Reboot before another attempt."
+                "The loader did not verify the selected backend. Reboot before another attempt."
             }
             azhlControlReport = stripAnsi(rawLog)
         } finally {

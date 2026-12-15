@@ -34,7 +34,7 @@
     <string name="appearance">Görünüm</string>
     <string name="settings_section_payloads">Yük yönetimi</string>
     <string name="bundled_payloads_title">Dahili root payload’ları</string>
-    <string name="bundled_payloads_description">Galaxy S26 Ultra modelleri için KernelSU, KernelSU-Next, BakaSU, KowSU ve SukiSU Nova içerir.</string>
+    <string name="bundled_payloads_description">Galaxy S24 Ultra modelleri için KernelSU, KernelSU-Next, BakaSU, KowSU ve SukiSU Nova içerir.</string>
     <string name="bundled_payloads_included">Dahil</string>
     <string name="settings_section_run">Çalıştırma yönetimi</string>
     <string name="settings_section_shizuku">Shizuku yönetimi</string>
@@ -887,7 +887,7 @@
     <string name="settings_profile_unavailable">Bu yazılım için kullanılamaz</string>
     <string name="settings_plan_backend">Seçili arka uç</string>
     <string name="settings_plan_method">Root yöntemi</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">Bu cihaz için kullanılamaz</string>
     <string name="settings_plan_transport_azhl">Shizuku (gerekli)</string>

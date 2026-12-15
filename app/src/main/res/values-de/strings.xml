@@ -34,7 +34,7 @@
     <string name="appearance">Aussehen</string>
     <string name="settings_section_payloads">Payload-Verwaltung</string>
     <string name="bundled_payloads_title">Integrierte Root-Payloads</string>
-    <string name="bundled_payloads_description">Enthält KernelSU, KernelSU-Next, BakaSU, KowSU und SukiSU Nova für Galaxy S26 Ultra-Varianten.</string>
+    <string name="bundled_payloads_description">Enthält KernelSU, KernelSU-Next, BakaSU, KowSU und SukiSU Nova für Galaxy S24 Ultra-Varianten.</string>
     <string name="bundled_payloads_included">Enthalten</string>
     <string name="settings_section_run">Ausführungsverwaltung</string>
     <string name="settings_section_shizuku">Shizuku-Verwaltung</string>
@@ -887,7 +887,7 @@
     <string name="settings_profile_unavailable">Für diese Firmware nicht verfügbar</string>
     <string name="settings_plan_backend">Ausgewählt Backend</string>
     <string name="settings_plan_method">Root-Methode</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">Für dieses Gerät nicht verfügbar</string>
     <string name="settings_plan_transport_azhl">Shizuku (erforderlich)</string>

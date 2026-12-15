@@ -34,7 +34,7 @@
     <string name="appearance">Apparence</string>
     <string name="settings_section_payloads">Gestion des charges utiles</string>
     <string name="bundled_payloads_title">Charges utiles root intégrées</string>
-    <string name="bundled_payloads_description">Inclut KernelSU, KernelSU-Next, BakaSU, KowSU et SukiSU Nova pour les variantes Galaxy S26 Ultra.</string>
+    <string name="bundled_payloads_description">Inclut KernelSU, KernelSU-Next, BakaSU, KowSU et SukiSU Nova pour les variantes Galaxy S24 Ultra.</string>
     <string name="bundled_payloads_included">Inclus</string>
     <string name="settings_section_run">Gestion des exécutions</string>
     <string name="settings_section_shizuku">Gestion de Shizuku</string>
@@ -892,7 +892,7 @@
     <string name="settings_profile_unavailable">Pas disponible pour ce firmware</string>
     <string name="settings_plan_backend">backend sélectionné</string>
     <string name="settings_plan_method">La méthode Root</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">Non disponible pour cet appareil</string>
     <string name="settings_plan_transport_azhl">Shizuku (obligatoire)</string>

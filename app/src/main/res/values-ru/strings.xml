@@ -34,7 +34,7 @@
     <string name="appearance">Оформление</string>
     <string name="settings_section_payloads">Пейлоады</string>
     <string name="bundled_payloads_title">Встроенные пейлоады</string>
-    <string name="bundled_payloads_description">Включает KernelSU, KernelSU-Next, BakaSU, KowSU и SukiSU Nova для разных моделей Galaxy S26 Ultra.</string>
+    <string name="bundled_payloads_description">Включает KernelSU, KernelSU-Next, BakaSU, KowSU и SukiSU Nova для разных моделей Galaxy S24 Ultra.</string>
     <string name="bundled_payloads_included">В составе приложения</string>
     <string name="settings_section_run">Запуск</string>
     <string name="settings_section_shizuku">Shizuku</string>
@@ -897,7 +897,7 @@
     <string name="settings_profile_unavailable">Недоступно для этой прошивки</string>
     <string name="settings_plan_backend">Выбранный вариант KernelSU</string>
     <string name="settings_plan_method">Способ получения root</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">Недоступно для этого устройства</string>
     <string name="settings_plan_transport_azhl">Shizuku (обязательно)</string>

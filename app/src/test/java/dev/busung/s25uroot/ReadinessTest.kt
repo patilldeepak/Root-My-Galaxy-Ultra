@@ -146,6 +146,17 @@ class ReadinessTest {
     }
 
     @Test
+    fun `the manager found per flavour is kept for its version`() {
+        val spoofed = InstalledManager("laid.three.random.words", "KernelSU-Next", "v3.4.2", KernelSuFlavor.KernelSuNext, true)
+        val plain = InstalledManager("com.rifsxd.ksunext", "KernelSU-Next", "v3.4.2", KernelSuFlavor.KernelSuNext, false)
+        // The scan hands them over plain-before-spoofed, which is the order kept here.
+        val presence = ManagerPresence.of(listOf(plain, spoofed))
+
+        assertEquals(plain, presence.manager(KernelSuFlavor.KernelSuNext))
+        assertEquals(null, presence.manager(KernelSuFlavor.KernelSu))
+    }
+
+    @Test
     fun `nothing installed reads as neither installed`() {
         assertFalse(ManagerPresence.of(emptyList()).installed(KernelSuFlavor.KernelSu))
         assertFalse(ManagerPresence().installed(KernelSuFlavor.KernelSuNext))

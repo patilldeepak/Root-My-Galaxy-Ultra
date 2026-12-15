@@ -3,9 +3,9 @@
     <string name="settings_required">Required</string>
     <string name="settings_enable_required">Enable</string>
     <string name="settings_shizuku_required">Shizuku transport</string>
-    <string name="settings_shizuku_required_summary">Required for AZHL. Start Shizuku through wireless debugging and allow this app to use it.</string>
-    <string name="settings_shizuku_enable_required_summary">Enable the required Shizuku transport before rooting on AZHL.</string>
-    <string name="settings_shizuku_hold_required">AZHL requires Shizuku. Start it through wireless debugging to continue, or cancel this run.</string>
+    <string name="settings_shizuku_required_summary">Required by this build. Start Shizuku through wireless debugging and allow this app to use it.</string>
+    <string name="settings_shizuku_enable_required_summary">Enable the required Shizuku transport before rooting.</string>
+    <string name="settings_shizuku_hold_required">This build requires Shizuku. Start it through wireless debugging to continue, or cancel this run.</string>
     <string name="settings_wireless_adb_summary_df">Optional: pair this phone to start Shizuku through wireless debugging. DirtyFrag rooting does not need pairing.</string>
     <string name="settings_wireless_adb_summary_azhl">Pair this phone to start Shizuku through wireless debugging without a computer.</string>
     <string name="settings_reset_modules_title">Reset module state before loading</string>
@@ -16,7 +16,7 @@
     <string name="settings_profile_unavailable">Not available for this firmware</string>
     <string name="settings_plan_backend">Selected backend</string>
     <string name="settings_plan_method">Root method</string>
-    <string name="settings_plan_method_azhl">AZHL / M3Q</string>
+    <string name="settings_plan_method_azhl">UMH</string>
     <string name="settings_plan_method_df">DirtyFrag</string>
     <string name="settings_plan_method_unavailable">Unavailable for this device</string>
     <string name="settings_plan_transport_azhl">Shizuku (required)</string>
