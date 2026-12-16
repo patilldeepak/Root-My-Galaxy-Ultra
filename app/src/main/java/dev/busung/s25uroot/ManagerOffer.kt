@@ -78,6 +78,24 @@ internal fun managerOffer(
     )
 }
 
+/**
+ * The KernelSU version the bundled EZJB payload for [flavor] declares, from the catalog compiled
+ * into this build.
+ *
+ * The catalog is the authority for bundled payloads: the preference below it records the version
+ * of the last payload resolution, so after a payload update it keeps offering the previous
+ * release (and flags a drift notice against a boot already running the new one) until the next
+ * run happens to re-resolve. Bundled profiles have no such lag.
+ */
+internal fun bundledPayloadKernelSuVersion(flavor: KernelSuFlavor): String? = when (flavor) {
+    KernelSuFlavor.KernelSu -> Ezk1Catalog.ezjbProfile.kernelSuVersion
+    KernelSuFlavor.KernelSuNext -> Ezk1Catalog.ezjbNextProfile.kernelSuVersion
+    KernelSuFlavor.ReSukiSU -> Ezk1Catalog.ezjbBakaProfile.kernelSuVersion
+    KernelSuFlavor.KowSu -> Ezk1Catalog.ezjbKowProfile.kernelSuVersion
+    KernelSuFlavor.SukiSu -> Ezk1Catalog.ezjbSukiProfile.kernelSuVersion
+    KernelSuFlavor.FinaSu -> Ezk1Catalog.ezjbFinaProfile.kernelSuVersion
+}
+
 /** The manager the app offers for [flavor], and which fact decided it. */
 internal fun offeredManager(
     context: Context,
@@ -85,7 +103,8 @@ internal fun offeredManager(
     includeOverride: Boolean = true,
 ): ManagerOffer = managerOffer(
     named = if (includeOverride) AppPreferences.managerVersion(context, flavor) else null,
-    payload = AppPreferences.payloadKernelSuVersion(context, flavor),
+    payload = bundledPayloadKernelSuVersion(flavor)
+        ?: AppPreferences.payloadKernelSuVersion(context, flavor),
     builtIn = flavor.defaultManagerVersion,
     rollingRelease = flavor.rollingManagerRelease,
 )

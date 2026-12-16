@@ -3820,7 +3820,8 @@ private fun SettingsPage(
                     // rather than only on the row that opened it.
                     payloadDriftNotice(
                         payloadKernelReading(
-                            declared = AppPreferences.payloadKernelSuVersion(context, kernelsuFlavor),
+                            declared = bundledPayloadKernelSuVersion(kernelsuFlavor)
+                                ?: AppPreferences.payloadKernelSuVersion(context, kernelsuFlavor),
                             running = runningVersion,
                         ),
                     )?.let { notice ->
@@ -4631,7 +4632,8 @@ private fun SettingsPage(
                     versionPair.kernel
                 }
                 val payloadKernel = payloadKernelReading(
-                    declared = AppPreferences.payloadKernelSuVersion(context, kernelsuFlavor),
+                    declared = bundledPayloadKernelSuVersion(kernelsuFlavor)
+                                ?: AppPreferences.payloadKernelSuVersion(context, kernelsuFlavor),
                     running = comparableVersion,
                 )
                 SettingsCard(
