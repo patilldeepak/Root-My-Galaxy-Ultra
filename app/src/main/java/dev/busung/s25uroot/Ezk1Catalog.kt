@@ -30,8 +30,8 @@ internal object Ezk1Catalog {
     const val EZJB_EXPLOIT_SIZE = 2294416L
     const val EZJB_EXPLOIT_SHA256 = "29fbab5ed63b39a99eee4ed9894725f63f4549cad6ec333dfed6371b7050f0c3"
     const val EZJB_KSUD_ASSET = "asset://ezjb/ksud"
-    const val EZJB_KSUD_SIZE = 4748456L
-    const val EZJB_KSUD_SHA256 = "a6db5b9d28725d47975efc39c75d94fc2f66b7d12687a1aeaf53cefc0ec8373e"
+    const val EZJB_KSUD_SIZE = 5556840L
+    const val EZJB_KSUD_SHA256 = "7a06a8b44c4f55578f55bdf013304ab951a0fca2185f2c9422e2f5f4b7c3aa90"
     const val EZJB_UHEXEC_ASSET = "ezjb/uhexec"
     const val EZJB_ACTION_ASSET = "ezjb/umh_action.sh"
     const val EZJB_UHEXEC_SIZE = 2219832L
