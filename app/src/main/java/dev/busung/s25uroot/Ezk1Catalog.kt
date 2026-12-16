@@ -80,7 +80,7 @@ internal object Ezk1Catalog {
         exploit = RemoteArtifact(EZJB_EXPLOIT_ASSET, EZJB_EXPLOIT_SIZE, sha256 = EZJB_EXPLOIT_SHA256),
         kernelSu = RemoteArtifact(EZJB_KSUD_ASSET, EZJB_KSUD_SIZE, sha256 = EZJB_KSUD_SHA256),
         flavor = KernelSuFlavor.KernelSu,
-        kernelSuVersion = "3.2.5",
+        kernelSuVersion = "3.3.2",
         sourceId = SOURCE,
         sourceLabel = "S24 Ultra EZJB bundled payload",
         firmware = Ezk1Port.ezjb,
