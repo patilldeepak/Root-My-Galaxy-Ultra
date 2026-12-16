@@ -76,6 +76,20 @@ kernel (flavour mismatch), so their taps need their own flavour
 boot; the kernel fix is caller-namespace independent and covers
 them. KowSU/official KernelSU have no SUSFS UI.
 
+KernelSU-Next payload to 33765/UAPI7 (2026-12-16): rebuilt ksud
+from `9dce8be9` + `samsung-compat-33765.patch` for android14-6.1
+with all four `CONFIG_KSU_SAMSUNG_*` flags passed as make
+arguments (including `NO_PATCH_TEXT=y`, mandatory on EZJB; setting
+them only in `.config` silently drops them via stale auto.conf).
+Pre-flight gate: no `stop_machine`/`__set_fixmap` imports,
+`patch_text disabled` string, KDP/RKP/DEFEX compiled in,
+`ksu_tp_marker_inc_reg_count` exported. Bundled ksud `6683839e…`;
+verified on cold boot: kernel 33765-7, manager banner gone,
+SUSFS 140/140, validator PASS=19. Earlier variants without
+`NO_PATCH_TEXT` deadlocked in `stop_machine` (`copy_to_kernel_nofault`
+into RKP .rodata, TZBSP WDT) at UMH exec stage. Rollback asset:
+`eb7b8976…` (33355/UAPI5) in `recovered-stageD1/`.
+
 Stage E.3 (2026-12-16): advertise
 `CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER` in enabled features
 (`34b8292d…`). Upstream 2.4.0 omits it, so capability-gated
