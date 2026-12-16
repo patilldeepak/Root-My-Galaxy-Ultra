@@ -41,6 +41,28 @@ class Ezk1BundleTest {
         assertTrue(script.contains("KERNELSU_LIVE"))
     }
 
+    @Test
+    fun `stage copies the profile's own artifacts`() {
+        // The defect this pins: stage() copied the EZK1 exploit/ksud for every
+        // profile, so an EZJB run staged the EZK1 exploit while its profile
+        // declared the EZJB hash - and the offline-cache publish then refused
+        // every EZJB run ("exploit failed verification again").
+        val ezjb = File("src/main/java/dev/busung/s25uroot/Ezk1Catalog.kt").readText()
+            .replace("\r\n", "\n")
+        val stage = ezjb.substringAfter("fun stage(").substringBefore("\n    private fun copyArtifact")
+
+        assertTrue("staging must copy the profile's declared exploit", stage.contains("target.exploit"))
+        assertTrue("staging must copy the profile's declared ksud", stage.contains("target.kernelSu"))
+        assertFalse(
+            "staging must not hard-code the EZK1 exploit again",
+            stage.contains("EXPLOIT_ASSET"),
+        )
+        assertFalse(
+            "staging must not hard-code the EZK1 ksud again",
+            stage.contains("KSUD_ASSET"),
+        )
+    }
+
     private fun assertArtifact(path: String, size: Long, sha256: String) {
         val bytes = File(assets, path).readBytes()
         assertEquals(size, bytes.size.toLong())

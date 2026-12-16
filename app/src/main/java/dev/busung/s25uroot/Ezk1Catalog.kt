@@ -202,10 +202,27 @@ internal object Ezk1Catalog {
         val directory = File(context.filesDir, "ezk1-payloads").apply {
             check(isDirectory || mkdirs())
         }
-        val exploit = copyAsset(context, EXPLOIT_ASSET, File(directory, "libtimer-ezk1-umhpipe"), EXPLOIT_SIZE, EXPLOIT_SHA256)
-        val kernelSu = copyAsset(context, KSUD_ASSET, File(directory, "ksud-selected"), KSUD_SIZE, KSUD_SHA256)
+        // Stage the profile's own artifacts, not the EZK1 pair: EZJB profiles
+        // declare the EZJB exploit and their flavour's ksud, and the offline
+        // cache publish re-verifies the staged files against those hashes.
+        // Copying the EZK1 exploit for an EZJB run made every EZJB publish
+        // fail that check ("exploit failed verification again").
+        val exploit = copyArtifact(
+            context, target.exploit,
+            File(directory, target.exploit.url.substringAfterLast('/')),
+        )
+        val kernelSu = copyArtifact(
+            context, target.kernelSu,
+            File(directory, "ksud-selected"),
+        )
         onProgress("Verified: UMH payload and ${target.flavor.label}")
         return VerifiedPayloads(target, exploit, kernelSu, PayloadOrigin.Bundled)
+    }
+
+    private fun copyArtifact(context: Context, artifact: RemoteArtifact, dest: File): File {
+        val sha = artifact.sha256
+            ?: error("Bundled artifact ${artifact.url} declares no SHA-256 to verify against")
+        return copyAsset(context, artifact.url, dest, artifact.size, sha)
     }
 
     private fun verifyAsset(context: Context, asset: String, size: Long, sha256: String) {
