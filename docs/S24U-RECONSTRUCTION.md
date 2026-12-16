@@ -104,3 +104,16 @@ under replace semantics (kernel handles a comma-joined list as
 configured=2, verified via CLI). E.3 fresh boot needed a manual
 first load after a transient app root-check failure; validator
 PASS=19 after the usual logcat-bind cleanup.
+
+Official KernelSU payload to 32773/UAPI7 (2026-12-16): same
+recipe — tiann `861089b5` + `samsung-compat-32773.patch`, DDK
+android14-6.1, Samsung flags incl. `NO_PATCH_TEXT` as make args,
+5-point pre-flight gate passed. Bundled ksud `7a06a8b4…`;
+verified on cold boot: kernel 32773-7, banner gone,
+`root_lookup=1` (priority auto mode now engages — the old 32525
+payload lacked `ksu_is_uid_granted_root`), SUSFS 140/140,
+validator PASS=19. Rollback asset `a6db5b9d…` (32525/UAPI2) in
+`recovered-stageD1/`. All six flavour payloads now verified on
+native boots (BakaSU 35308-6 baseline, FinaSU 33428-7,
+KernelSU-Next 33765-7, KowSU 32800-7, SukiSU 35189-7,
+official 32773-7).
