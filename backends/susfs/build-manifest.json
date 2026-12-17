@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "sourceCommit": "96eaac16310f1b9c4b5efa8941b9b42537406cc8",
-  "sourceTree": "aa36d4df5ddf13c40200e86a01bf36851535af7b",
+  "sourceCommit": "4ccc6e349c14e3116a0115950450b1a7d76ab545",
+  "sourceTree": "8c00ae1073a2411740989d171af2d1b38aabfb50",
   "sourceParent": "5aa17dbd8a5c6377d3ad1462ae5d79672b0603ff",
   "sourceArchive": "source.tar.gz",
-  "sourceArchiveSha256": "9cb0af98abfe850ab0190f65788de7734cc94c1268815de2edf326c2dc95ce43",
+  "sourceArchiveSha256": "2f0fe590c0725de14f11ae932f07517b094c8244a5ac8bd744f88ae5d0791cc9",
   "module": {
     "path": "app/src/main/assets/susfs/susfs_guard_lkm.ko",
-    "bytes": 621160,
-    "sha256": "f69615df11842085fc684382ef7043e279ce3b71f103da821bd058f17e2a2809"
+    "bytes": 620568,
+    "sha256": "214599271eae4c6151ab13ddd4ea46b8608b1cb976082596e460e4676e09b728"
   },
   "validation": {
     "hardwareValidated": false,
@@ -19,7 +19,7 @@
     },
     "moduleStatusLockOrderFix": "docs/susfs-lock-fix-20261109/README.md",
     "btiProbeFix": "docs/susfs-bti-fix-20261110/README.md",
-    "nativeQualificationRun": "48434659368",
+    "nativeQualificationRun": null,
     "kernelImports": 140,
     "syscallWrappers": 27,
     "deviceValidation": "Host regressions and ARM64 compilation qualify the maintenance changes. This module has no separate phone or long-uptime validation.",
