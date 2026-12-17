@@ -1507,6 +1507,16 @@ private fun OverviewPage(
             )
         }
     }
+    // While a backend is loaded this boot, the flavour card names that backend:
+    // changing the picker only stages the next boot, so the header must not
+    // switch to the newly selected flavour until a reboot actually loads it.
+    val displayFlavor = remember(readiness, resumeTick) {
+        if (readiness.kernelSu == KernelSuStatus.Active) {
+            AppPreferences.loadedFlavor(context)
+        } else {
+            null
+        }
+    } ?: kernelsuFlavor
     DisposableEffect(Unit) {
         val received = Shizuku.OnBinderReceivedListener {
             readiness = readiness.copy(shizuku = ShizukuController.availability())
@@ -1615,7 +1625,9 @@ private fun OverviewPage(
             // The flavour the next run stages, beside the card that says whether
             // it is loaded: choosing it here saves the trip into Settings, and
             // saving a choice only writes the preference (the dialog says when
-            // a restart is needed to take effect).
+            // a restart is needed to take effect). While a backend is loaded
+            // the card keeps naming that backend (displayFlavor above); the
+            // menu still edits the next boot's selection.
             Card(
                 onClick = {
                     clickHaptic(view)
@@ -1648,7 +1660,7 @@ private fun OverviewPage(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            stringResource(kernelsuFlavor.summaryRes),
+                            stringResource(displayFlavor.summaryRes),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             // Two lines so longer flavour summaries (KowSU,
@@ -1657,7 +1669,7 @@ private fun OverviewPage(
                         )
                     }
                     Text(
-                        kernelsuFlavor.label,
+                        displayFlavor.label,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
