@@ -1511,12 +1511,14 @@ private fun OverviewPage(
     // and the picker is disabled: changing the selection only stages the next
     // boot, so the header must not switch to the newly selected flavour until
     // a reboot actually loads it (and a mid-boot change cannot be acted on).
-    val loadedActive = remember(readiness, resumeTick) {
-        if (readiness.kernelSu == KernelSuStatus.Active) {
-            AppPreferences.loadedFlavor(context)
-        } else {
-            null
-        }
+    // Rooted-ness is read live (readiness / native probe), not only from the
+    // loaded-flavour pref: that pref is keyed to a boot token and can be
+    // absent or stale on a boot that was rooted by the gate process.
+    val rootedActive = remember(readiness, resumeTick) {
+        readiness.kernelSu == KernelSuStatus.Active || RootStatusProbe.isActiveQuick()
+    }
+    val loadedActive = remember(readiness, resumeTick, rootedActive) {
+        if (rootedActive) AppPreferences.loadedFlavor(context) else null
     }
     val displayFlavor = loadedActive ?: kernelsuFlavor
     DisposableEffect(Unit) {
@@ -1635,7 +1637,7 @@ private fun OverviewPage(
                     clickHaptic(view)
                     showFlavorMenu = true
                 },
-                enabled = !installState.busy && loadedActive == null,
+                enabled = !installState.busy && loadedActive == null && !rootedActive,
                 modifier = Modifier.fillMaxWidth().animateContentSize()
                     .onGloballyPositioned { coordinates ->
                         flavorMenuTop = with(density) { coordinates.positionInWindow().y.toDp() }
@@ -1717,7 +1719,9 @@ private fun OverviewPage(
             topOffset = flavorMenuTop,
             onSelected = { index ->
                 showFlavorMenu = false
-                if (loadedActive == null) onKernelsuFlavorChanged(KernelSuFlavor.entries[index])
+                if (loadedActive == null && !rootedActive) {
+                    onKernelsuFlavorChanged(KernelSuFlavor.entries[index])
+                }
             },
             onDismiss = { showFlavorMenu = false },
         )
