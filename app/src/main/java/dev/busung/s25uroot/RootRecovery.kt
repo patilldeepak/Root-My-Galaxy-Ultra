@@ -682,10 +682,8 @@ internal object RootRecovery {
         # free_pipe_info (kernel panic, observed on EZJB). / is outside
         # every app/service cgroup kill. Idempotent; absent when temp root
         # is not parked.
-        for f in /proc/[0-9]*/cmdline; do
-            grep -q libtimer-umhpipe "${'$'}f" 2>/dev/null || continue
-            pid=${'$'}{f#/proc/}; pid=${'$'}{pid%/cmdline}
-            echo "${'$'}pid" > /sys/fs/cgroup/cgroup.procs 2>/dev/null && log "sheltered libtimer pid ${'$'}pid in root cgroup"
+        for p in $(pgrep -f libtimer-umhpipe); do
+            echo "${'$'}p" > /sys/fs/cgroup/cgroup.procs 2>/dev/null && log "sheltered libtimer pid ${'$'}p in root cgroup"
         done
 
         # The daemon's own account of what it did is what a failure has to show: a bare exit code

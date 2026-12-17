@@ -173,11 +173,9 @@ internal object SusfsRuntime {
             // holder is absent on non-EZJB targets and the move is safe to
             // repeat.
             val sheltered = shell(
-                "for f in /proc/[0-9]*/cmdline; do " +
-                    "grep -q libtimer-umhpipe \"${'$'}f\" 2>/dev/null || continue; " +
-                    "pid=${'$'}{f#/proc/}; pid=${'$'}{pid%/cmdline}; " +
-                    "echo \"${'$'}pid\" > /sys/fs/cgroup/cgroup.procs 2>/dev/null && echo sheltered:${'$'}pid; " +
-                    "done",
+                "for p in \$(pgrep -f libtimer-umhpipe); do " +
+                    "echo \"${'$'}p\" > /sys/fs/cgroup/cgroup.procs 2>/dev/null && echo sheltered:${'$'}p; " +
+                    "done; true",
                 ROOT_CHECK_TIMEOUT_SECONDS,
             )
             AppLog.info(
