@@ -70,14 +70,14 @@ fully offline. Manager APKs are separate downloads from their upstreams;
 install the manager matching your flavour (a manager build number can differ
 from the bundled driver version — what matters is the UAPI):
 
-| Flavour | Bundled driver | Manager upstream |
+| Flavour | Bundled driver | Manager repo · builds |
 |---|---|---|
-| BakaSU | `35308` / UAPI 6 | [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) |
-| FinaSU | `33428` / UAPI 7 | [LyraVoid/FinaSU](https://github.com/LyraVoid/FinaSU) |
-| KernelSU (official) | `32773` / UAPI 7 | [tiann/KernelSU](https://github.com/tiann/KernelSU) |
-| KernelSU-Next | `33765` / UAPI 7 | [KernelSU-Next/KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) |
-| KowSU | `32800` / UAPI 7 | [KOWX712/KernelSU](https://github.com/KOWX712/KernelSU) |
-| SukiSU Nova | `35189` / UAPI 7 | [zako_nya/SukiSU](https://codeberg.org/zako_nya/SukiSU) |
+| BakaSU | `35308` / UAPI 6 | [Repo](https://github.com/Baka-SU/BakaSU) · [Builds](https://github.com/Baka-SU/BakaSU/releases) |
+| FinaSU | `33428` / UAPI 7 | [Repo](https://github.com/LyraVoid/FinaSU) · [Builds](https://github.com/LyraVoid/FinaSU/releases) |
+| KernelSU (official) | `32773` / UAPI 7 | [Repo](https://github.com/tiann/KernelSU) · [Builds](https://github.com/tiann/KernelSU/releases) |
+| KernelSU-Next | `33765` / UAPI 7 | [Repo](https://github.com/KernelSU-Next/KernelSU-Next) · [Builds](https://github.com/KernelSU-Next/KernelSU-Next/releases) |
+| KowSU | `32800` / UAPI 7 | [Repo](https://github.com/KOWX712/KernelSU) · [Builds](https://github.com/KOWX712/KernelSU/releases) |
+| SukiSU Nova | `35189` / UAPI 7 | [Repo](https://codeberg.org/zako_nya/SukiSU) · [Builds](https://codeberg.org/zako_nya/SukiSU/releases) |
 
 All six flavours are verified on native boots of this device/firmware.
 Updating a manager does **not** replace the loaded driver; to use a newer
