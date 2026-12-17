@@ -190,7 +190,7 @@ the same signing key.
 - KernelSU flavour upstreams listed in the table above — drivers carry
   Samsung KDP/RKP/DEFEX compatibility patches built for this kernel
   (`NO_PATCH_TEXT` mandatory on EZJB); exact revisions and checksums are in
-  `docs/S24U-RECONSTRUCTION.md` and `backends/README.md`.
+  `docs/S24U-RECONSTRUCTION.md`.
 
 The application is licensed under [Apache 2.0](LICENSE). Third-party
 components retain their own terms; consult the linked provenance files.

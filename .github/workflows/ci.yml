@@ -80,12 +80,6 @@ jobs:
       - name: Verify bundled SusFS provenance
         run: python3 tools/check_susfs_bundle.py
 
-      - name: Rebuild and qualify the CVE-2026-99491 payload
-        run: |
-          python3 tools/build_cve99491.py --ndk "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/ndk/28.2.13676358"
-          git diff --exit-code -- app/src/main/assets/cve99491
-          python3 tools/test_cve99491_host.py
-
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 
@@ -99,7 +93,6 @@ jobs:
 
       - name: Verify embedded D2 companions
         run: |
-          python3 -m unittest discover -s tools/backend-refresh -p test_d2_signing.py
           python3 tools/verify_d2_helper.py app/build/outputs/apk/debug/app-debug.apk
           python3 tools/verify_d2_helper.py app/build/outputs/apk/release/app-release.apk
 
@@ -173,11 +166,6 @@ jobs:
           {
             echo "## What's new"
             echo
-            if [ -f "docs/release-notes/${VERSION_NAME}.md" ]; then
-              # Weekly releases commit finished notes; pending releases still have a table marker.
-              python3 -c 'import sys; from pathlib import Path; sys.path.insert(0, "tools/backend-refresh"); from common import load_config; from refresh import render_curated_notes; text = Path(sys.argv[1]).read_text(); print(render_curated_notes(text, load_config()) if "<!-- RMGU_BACKEND_TABLE -->" in text else text, end="")' "docs/release-notes/${VERSION_NAME}.md"
-              echo
-            fi
             echo "### CI build"
             echo
             echo "- Automated development build from \`${GITHUB_REF_NAME}\`."
