@@ -5,7 +5,10 @@ unshare -m sh -c '
   mount --bind /data/local/tmp/ksud-s25u-kdp /system/bin/logcat || { echo mount_failed; exit 11; }
   echo "bind mounted kdp"
   /system/bin/logcat --version
-  /system/bin/logcat late-load --allow-shell --package-name me.weishu.kernelsu
+  # Empty --package-name on purpose: ksud late-load's final step otherwise
+  # force-stops and reopens the manager app (flash over RMGU on every
+  # successful exploit). package_name is used only by that step.
+  /system/bin/logcat late-load --allow-shell --package-name ""
   echo "late_rc=$?"
 '
 echo "outer_rc=$?"
