@@ -676,6 +676,18 @@ internal object RootRecovery {
 
         [ "${'$'}(current_boot)" = "${'$'}EXPECTED_BOOT" ] || reject_handoff 'boot-changed'
 
+        # Shelter the parked temp-root holder (libtimer-umhpipe) in the root
+        # cgroup before the transition: soft reboot kills the ezjbroot
+        # service's cgroup, and the holder's exit path faults in
+        # free_pipe_info (kernel panic, observed on EZJB). / is outside
+        # every app/service cgroup kill. Idempotent; absent when temp root
+        # is not parked.
+        for f in /proc/[0-9]*/cmdline; do
+            grep -q libtimer-umhpipe "${'$'}f" 2>/dev/null || continue
+            pid=${'$'}{f#/proc/}; pid=${'$'}{pid%/cmdline}
+            echo "${'$'}pid" > /sys/fs/cgroup/cgroup.procs 2>/dev/null && log "sheltered libtimer pid ${'$'}pid in root cgroup"
+        done
+
         # The daemon's own account of what it did is what a failure has to show: a bare exit code
         # sends the user looking for a cause that the daemon already printed.
         : > "${'$'}KSUD_OUT" 2>/dev/null || true

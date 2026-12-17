@@ -165,6 +165,25 @@ internal object SusfsRuntime {
                 )
             }.getOrNull()
             AppLog.debug(AppLogTags.KERNEL_SU, "SusFS activation: logcat bind cleanup exit=${cleaned?.exitCode}")
+            // Shelter the parked temp-root holder (libtimer-umhpipe) in the
+            // root cgroup: soft reboot tears down userspace by killing the
+            // ezjbroot service's cgroup, and the holder's exit path faults
+            // in free_pipe_info (kernel panic, observed). A process in /
+            // is outside every app/service cgroup kill. Best effort: the
+            // holder is absent on non-EZJB targets and the move is safe to
+            // repeat.
+            val sheltered = shell(
+                "for f in /proc/[0-9]*/cmdline; do " +
+                    "grep -q libtimer-umhpipe \"${'$'}f\" 2>/dev/null || continue; " +
+                    "pid=${'$'}{f#/proc/}; pid=${'$'}{pid%/cmdline}; " +
+                    "echo \"${'$'}pid\" > /sys/fs/cgroup/cgroup.procs 2>/dev/null && echo sheltered:${'$'}pid; " +
+                    "done",
+                ROOT_CHECK_TIMEOUT_SECONDS,
+            )
+            AppLog.info(
+                AppLogTags.KERNEL_SU,
+                "SusFS activation: libtimer cgroup shelter exit=${sheltered?.exitCode} out=${sheltered?.output?.take(120)}",
+            )
         }
         // Query even on a nonzero load exit; never retry a live/partial module blindly.
         // A just-loaded ABI can answer incompletely for a moment, so poll briefly.
