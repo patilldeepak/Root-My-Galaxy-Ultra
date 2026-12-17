@@ -109,17 +109,15 @@ class EzjbRootService(private val context: Context) : IEzjbRootService.Stub() {
             log("warn: trace buffer write failed (${e.message})")
         }
         log("starting exploit (umhpipe)...")
-        // Detached launch: setsid forks (the Java child is already a session
-        // leader), so the timer process is reparented to init instead of
-        // staying this service's child. The parked holder must survive the
-        // service teardown and userspace restarts that cycle service
-        // processes (soft reboot kills this service's tree; the holder's
-        // exit path faults in free_pipe_info, observed as a kernel panic).
-        // Stdout stays the original pipe (the payload's stdio pipe type is
-        // part of its exploit surface; redirecting to a regular file made
-        // the exploit itself panic on the first run): setsid's child
-        // inherits the pipe write end, so the tail reader below still works.
-        val proc = ProcessBuilder("/system/bin/setsid", timerBin.absolutePath, "umhpipe")
+        // Direct launch, as shipped: setsid detachment was tested and the
+        // payload either panicked the kernel during the run (stdout as a
+        // regular file) or failed its gates (setsid with pipe) - the
+        // payload's launch shape is part of its exploit surface. Soft
+        // reboot survival is instead provided after root lands, by moving
+        // the parked holder into the root cgroup (SusfsRuntime activation
+        // and the soft-reboot keeper), outside the service cgroup that
+        // userspace teardown kills.
+        val proc = ProcessBuilder(timerBin.absolutePath, "umhpipe")
             .directory(workDir)
             .redirectErrorStream(true)
             .start()
