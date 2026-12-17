@@ -209,10 +209,6 @@ internal class Ezk1Runner(
     }
 
     private fun claimBoot() {
-        if (Ezk1BootGuard.isClaimed(context)) {
-            onClaim()
-            error("This boot already had an S24 attempt. Fully reboot before retrying.")
-        }
         val boot = shell("cat /proc/sys/kernel/random/boot_id")
         val count = Ezk1BootGuard.currentCount(context)
             ?: error("Could not read the Android boot counter.")
@@ -221,20 +217,59 @@ internal class Ezk1Runner(
         }
         val bootId = boot.output.trim()
         val marker = "/data/local/tmp/rmgnext-ezk1-boot.claim"
-        val command = """
-            set -eu
-            old=${'$'}(cat ${shellQuote(marker)} 2>/dev/null || true)
-            if [ -n "${'$'}old" ] && [ "${'$'}old" != ${shellQuote(bootId)} ]; then rm -f ${shellQuote(marker)}; fi
-            set -C
-            printf '%s\n' ${shellQuote(bootId)} > ${shellQuote(marker)}
-        """.trimIndent()
-        val claimed = shell(command)
-        check(claimed.code == 0) {
-            "The S24 boot is already claimed or cannot be claimed. Reboot before retrying."
+        val result = Ezk1BootGuard.claim(context, count) { attempt ->
+            remoteBootClaim(marker, bootId, attempt)
         }
-        Ezk1BootGuard.remember(context, count)
-        onClaim()
-        log("[*] S24 boot claimed: one attempt only")
+        when (result) {
+            is Ezk1BootGuard.ClaimResult.Claimed -> {
+                onClaim()
+                log("[*] S24 boot claimed: attempt ${result.attempt} of ${Ezk1BootGuard.MAX_ATTEMPTS}")
+            }
+            Ezk1BootGuard.ClaimResult.Exhausted -> {
+                onClaim()
+                error("This boot already had ${Ezk1BootGuard.MAX_ATTEMPTS} S24 attempts. Fully reboot before retrying.")
+            }
+            Ezk1BootGuard.ClaimResult.Refused -> {
+                onClaim()
+                error("The S24 boot is already claimed or cannot be claimed. Reboot before retrying.")
+            }
+        }
+    }
+
+    /**
+     * Claims [attempt] for this kernel boot in the shared /data/local/tmp marker,
+     * serialized with a mkdir lock so concurrent processes cannot both take the
+     * same attempt. A marker from another boot is overwritten; a marker already
+     * at or past [attempt] refuses. A lock left by a dead claimant is broken
+     * after its waiters have already waited ~5s, since the update itself is
+     * a single small write.
+     */
+    private fun remoteBootClaim(marker: String, bootId: String, attempt: Int): Boolean {
+        val lockdir = "$marker.lock"
+        val command = """
+            set -u
+            marker=${shellQuote(marker)}
+            lockdir=${shellQuote(lockdir)}
+            i=0
+            while ! mkdir "${'$'}lockdir" 2>/dev/null; do
+              i=${'$'}((i+1))
+              if [ "${'$'}i" -ge 50 ]; then rm -rf "${'$'}lockdir"; mkdir "${'$'}lockdir" || exit 1; break; fi
+              sleep 0.1
+            done
+            old=${'$'}(cat "${'$'}marker" 2>/dev/null || true)
+            oldboot=${'$'}(printf '%s' "${'$'}old" | cut -d: -f1)
+            oldatt=${'$'}(printf '%s' "${'$'}old" | cut -d: -f2)
+            case "${'$'}oldatt" in ''|*[!0-9]*) oldatt=0 ;; esac
+            if [ -z "${'$'}oldboot" ] || [ "${'$'}oldboot" != ${shellQuote(bootId)} ] || [ "${'$'}oldatt" -lt $attempt ]; then
+              printf '%s:%s\n' ${shellQuote(bootId)} $attempt > "${'$'}marker"
+              rc=0
+            else
+              rc=1
+            fi
+            rmdir "${'$'}lockdir" 2>/dev/null || true
+            exit "${'$'}rc"
+        """.trimIndent()
+        return shell(command).code == 0
     }
 
     /**
