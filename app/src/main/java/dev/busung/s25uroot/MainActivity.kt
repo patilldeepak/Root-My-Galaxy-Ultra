@@ -1507,16 +1507,18 @@ private fun OverviewPage(
             )
         }
     }
-    // While a backend is loaded this boot, the flavour card names that backend:
-    // changing the picker only stages the next boot, so the header must not
-    // switch to the newly selected flavour until a reboot actually loads it.
-    val displayFlavor = remember(readiness, resumeTick) {
+    // While a backend is loaded this boot, the flavour card names that backend
+    // and the picker is disabled: changing the selection only stages the next
+    // boot, so the header must not switch to the newly selected flavour until
+    // a reboot actually loads it (and a mid-boot change cannot be acted on).
+    val loadedActive = remember(readiness, resumeTick) {
         if (readiness.kernelSu == KernelSuStatus.Active) {
             AppPreferences.loadedFlavor(context)
         } else {
             null
         }
-    } ?: kernelsuFlavor
+    }
+    val displayFlavor = loadedActive ?: kernelsuFlavor
     DisposableEffect(Unit) {
         val received = Shizuku.OnBinderReceivedListener {
             readiness = readiness.copy(shizuku = ShizukuController.availability())
@@ -1633,7 +1635,7 @@ private fun OverviewPage(
                     clickHaptic(view)
                     showFlavorMenu = true
                 },
-                enabled = !installState.busy,
+                enabled = !installState.busy && loadedActive == null,
                 modifier = Modifier.fillMaxWidth().animateContentSize()
                     .onGloballyPositioned { coordinates ->
                         flavorMenuTop = with(density) { coordinates.positionInWindow().y.toDp() }
@@ -1715,7 +1717,7 @@ private fun OverviewPage(
             topOffset = flavorMenuTop,
             onSelected = { index ->
                 showFlavorMenu = false
-                onKernelsuFlavorChanged(KernelSuFlavor.entries[index])
+                if (loadedActive == null) onKernelsuFlavorChanged(KernelSuFlavor.entries[index])
             },
             onDismiss = { showFlavorMenu = false },
         )
