@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Root My Galaxy Ultra</string>
+    <string name="app_name">RMGU</string>
     <string name="nav_overview">主页</string>
     <string name="nav_history">运行记录</string>
     <string name="nav_logs">日志</string>
@@ -834,7 +834,7 @@
     <string name="d2_setup_failed">无法完成设置。请重启手机、启用 root 后重试。</string>
     <string name="d2_remove_failed">无法完成移除。请重启手机、启用 root 后重试。</string>
     <string name="d2_toggle_failed">无法确认更改。再次尝试前，请重新打开这些设置。</string>
-    <string name="azhl_app_name">Root My Galaxy Ultra</string>
+    <string name="azhl_app_name">RMGU</string>
     <string name="backend_choice_title">选择 root 后端</string>
     <string name="backend_choice_explanation">为 %1$s / %2$s 选择 KernelSU 后端。切换正在运行的后端前，请先完整重启手机。切换时会停用现有模块；请在所选管理器中重新启用兼容模块。</string>
     <string name="backend_choice_explanation_azhl">安装前，请通过无线调试启动 Shizuku。切换正在运行的后端前，请先完整重启手机。切换时会停用现有模块；请在所选管理器中重新启用兼容模块。</string>

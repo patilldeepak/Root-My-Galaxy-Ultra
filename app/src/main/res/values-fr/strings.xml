@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Root My Galaxy Ultra</string>
+    <string name="app_name">RMGU</string>
     <string name="nav_overview">Accueil</string>
     <string name="nav_history">Historique</string>
     <string name="nav_logs">Journaux</string>
@@ -844,7 +844,7 @@
     <string name="d2_setup_failed">La configuration n’a pas pu se terminer. Redémarrez le téléphone, activez le root et réessayez.</string>
     <string name="d2_remove_failed">La suppression n’a pas pu se terminer. Redémarrez le téléphone, activez le root et réessayez.</string>
     <string name="d2_toggle_failed">Impossible de confirmer la modification. Rouvrez ces paramètres avant de réessayer.</string>
-    <string name="azhl_app_name">Root My Galaxy Ultra</string>
+    <string name="azhl_app_name">RMGU</string>
     <string name="backend_choice_title">Choisissez votre backend root</string>
     <string name="backend_choice_explanation">Choisissez la variante de KernelSU pour %1$s avec le micrologiciel %2$s. Redémarrez complètement le téléphone avant de remplacer une variante active. Le changement désactive les modules existants ; réactivez les modules compatibles dans le gestionnaire choisi.</string>
     <string name="backend_choice_explanation_azhl">Démarrez Shizuku via le débogage sans fil avant l’installation. Redémarrez complètement le téléphone avant de remplacer une variante active. Le changement désactive les modules existants ; réactivez les modules compatibles dans le gestionnaire choisi.</string>

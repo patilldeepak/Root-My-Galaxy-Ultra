@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Root My Galaxy Ultra</string>
+    <string name="app_name">RMGU</string>
     <string name="nav_overview">Trang chủ</string>
     <string name="nav_history">Lịch sử</string>
     <string name="nav_logs">Nhật ký</string>
@@ -834,7 +834,7 @@
     <string name="d2_setup_failed">Không thể hoàn tất thiết lập. Khởi động lại điện thoại, bật root và thử lại.</string>
     <string name="d2_remove_failed">Không thể hoàn tất việc gỡ. Khởi động lại điện thoại, bật root và thử lại.</string>
     <string name="d2_toggle_failed">Chưa thể xác nhận thay đổi. Mở lại phần cài đặt này trước khi thử lại.</string>
-    <string name="azhl_app_name">Root My Galaxy Ultra</string>
+    <string name="azhl_app_name">RMGU</string>
     <string name="backend_choice_title">Chọn backend root</string>
     <string name="backend_choice_explanation">Chọn bản KernelSU cho %1$s / %2$s. Khởi động lại hoàn toàn điện thoại trước khi thay đổi bản KernelSU đang hoạt động. Việc chuyển đổi sẽ vô hiệu hóa các mô-đun hiện có; hãy bật lại các mô-đun tương thích trong ứng dụng quản lý đã chọn.</string>
     <string name="backend_choice_explanation_azhl">Khởi động Shizuku qua tính năng gỡ lỗi không dây trước khi cài đặt. Khởi động lại hoàn toàn điện thoại trước khi thay đổi bản KernelSU đang hoạt động. Việc chuyển đổi sẽ vô hiệu hóa các mô-đun hiện có; hãy bật lại các mô-đun tương thích trong ứng dụng quản lý đã chọn.</string>

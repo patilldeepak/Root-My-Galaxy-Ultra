@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Root My Galaxy Ultra</string>
+    <string name="app_name">RMGU</string>
     <string name="nav_overview">Asosiy</string>
     <string name="nav_history">Tarix</string>
     <string name="nav_logs">Jurnallar</string>
@@ -839,7 +839,7 @@
     <string name="d2_setup_failed">Sozlashni tugatib bo‘lmadi. Telefonni qayta ishga tushiring, root huquqini faollashtiring va yana urining.</string>
     <string name="d2_remove_failed">Olib tashlashni tugatib bo‘lmadi. Telefonni qayta ishga tushiring, root huquqini faollashtiring va yana urining.</string>
     <string name="d2_toggle_failed">O‘zgarish tasdiqlanmadi. Qayta urinishdan oldin ushbu sozlamalarni qayta oching.</string>
-    <string name="azhl_app_name">Root My Galaxy Ultra</string>
+    <string name="azhl_app_name">RMGU</string>
     <string name="backend_choice_title">Root backendini tanlang</string>
     <string name="backend_choice_explanation">%1$s / %2$s uchun KernelSU variantini tanlang. Ishlayotgan variantni almashtirishdan oldin telefonni toʻliq qayta yuklang. Almashtirishda mavjud modullar faolsizlantiriladi; mos modullarni tanlangan menejerda qayta yoqing.</string>
     <string name="backend_choice_explanation_azhl">Oʻrnatishdan oldin simsiz nosozliklarni tuzatish orqali Shizuku’ni ishga tushiring. Ishlayotgan KernelSU variantini almashtirishdan oldin telefonni toʻliq qayta yuklang. Almashtirishda mavjud modullar faolsizlantiriladi; mos modullarni tanlangan menejerda qayta yoqing.</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Root My Galaxy Ultra</string>
+    <string name="app_name">RMGU</string>
     <string name="nav_overview">ホーム</string>
     <string name="nav_history">実行履歴</string>
     <string name="nav_logs">ログ</string>
@@ -834,7 +834,7 @@
     <string name="d2_setup_failed">設定を完了できませんでした。端末を再起動し、rootを有効にしてから再試行してください。</string>
     <string name="d2_remove_failed">削除を完了できませんでした。端末を再起動し、rootを有効にしてから再試行してください。</string>
     <string name="d2_toggle_failed">変更を確認できませんでした。再試行する前に、この設定を開き直してください。</string>
-    <string name="azhl_app_name">Root My Galaxy Ultra</string>
+    <string name="azhl_app_name">RMGU</string>
     <string name="backend_choice_title">rootバックエンドを選択</string>
     <string name="backend_choice_explanation">%1$s / %2$s で使用する KernelSU バックエンドを選択してください。動作中のバックエンドを切り替える前に、端末を完全に再起動してください。切り替えると既存のモジュールは無効になります。互換性のあるモジュールを選択したマネージャーで再度有効にしてください。</string>
     <string name="backend_choice_explanation_azhl">インストール前に、ワイヤレスデバッグで Shizuku を起動してください。動作中のバックエンドを切り替える前に、端末を完全に再起動してください。切り替えると既存のモジュールは無効になります。互換性のあるモジュールを選択したマネージャーで再度有効にしてください。</string>

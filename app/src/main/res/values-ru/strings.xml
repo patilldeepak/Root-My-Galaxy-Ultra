@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Root My Galaxy Ultra</string>
+    <string name="app_name">RMGU</string>
     <string name="nav_overview">Главная</string>
     <string name="nav_history">История</string>
     <string name="nav_logs">Журналы</string>
@@ -849,7 +849,7 @@
     <string name="d2_setup_failed">Не удалось завершить настройку. Перезагрузите телефон, получите root-доступ и повторите попытку.</string>
     <string name="d2_remove_failed">Не удалось завершить удаление. Перезагрузите телефон, получите root-доступ и повторите попытку.</string>
     <string name="d2_toggle_failed">Не удалось подтвердить изменение. Откройте этот раздел настроек заново перед следующей попыткой.</string>
-    <string name="azhl_app_name">Root My Galaxy Ultra</string>
+    <string name="azhl_app_name">RMGU</string>
     <string name="backend_choice_title">Выберите вариант KernelSU</string>
     <string name="backend_choice_explanation">Выберите вариант KernelSU для %1$s с прошивкой %2$s. Перед сменой работающего варианта полностью перезагрузите телефон. При смене существующие модули отключаются; включите совместимые модули заново в выбранном менеджере.</string>
     <string name="backend_choice_explanation_azhl">Перед установкой запустите Shizuku через беспроводную отладку. Перед сменой работающего варианта KernelSU полностью перезагрузите телефон. При смене существующие модули отключаются; включите совместимые модули заново в выбранном менеджере.</string>
