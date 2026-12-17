@@ -115,14 +115,13 @@ class EzjbRootService(private val context: Context) : IEzjbRootService.Stub() {
         // service teardown and userspace restarts that cycle service
         // processes (soft reboot kills this service's tree; the holder's
         // exit path faults in free_pipe_info, observed as a kernel panic).
-        // Output goes to a log file the tail reader below follows, since the
-        // setsid parent exits at once and no pipe remains to read.
-        val timerLog = File(workDir, "libtimer-umhpipe.log")
-        runCatching { timerLog.delete() }
-        ProcessBuilder("/system/bin/setsid", timerBin.absolutePath, "umhpipe")
+        // Stdout stays the original pipe (the payload's stdio pipe type is
+        // part of its exploit surface; redirecting to a regular file made
+        // the exploit itself panic on the first run): setsid's child
+        // inherits the pipe write end, so the tail reader below still works.
+        val proc = ProcessBuilder("/system/bin/setsid", timerBin.absolutePath, "umhpipe")
             .directory(workDir)
             .redirectErrorStream(true)
-            .redirectOutput(timerLog)
             .start()
         // park_forever() in libtimer prints "-- parking without reap (zombie
         // held)" and then sleeps for good: every terminal failure gate (marker
@@ -134,15 +133,7 @@ class EzjbRootService(private val context: Context) : IEzjbRootService.Stub() {
         val parkFailure = AtomicReference<String?>(null)
         Thread({
             try {
-                var reader: java.io.BufferedReader? = null
-                while (reader == null && !Thread.currentThread().isInterrupted) {
-                    try {
-                        reader = timerLog.inputStream().bufferedReader(Charsets.UTF_8)
-                    } catch (e: Exception) {
-                        Thread.sleep(100L)
-                    }
-                }
-                reader?.useLines { lines ->
+                proc.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
                     lines.forEach { line ->
                         log(line)
                         if (line.contains(PARK_FAILURE_MARKER)) {
