@@ -205,6 +205,8 @@ requires the same signing key.
 
 - [S24U reconstruction](docs/S24U-RECONSTRUCTION.md) — provenance,
   divergences from upstream, and the per-stage verification record.
+- [SamTimer route record](docs/SAMTIMER-EZJB-ROUTE.md) — what the shipped
+  CVE-2026-98260 bundle stages, how a run behaves, and the boot rules.
 - [SamTimer porting guide](docs/SAMTIMER-S24U-PORTING-GUIDE.md) —
   generic template for porting this route to another S24 Ultra version.
 - `docs/validate_susfs_manual-v4.sh` — SUSFS boot validator (above).
