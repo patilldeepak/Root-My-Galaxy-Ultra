@@ -18,24 +18,19 @@ data class UpdateInfo(
     val releaseUrl: String,
 )
 
-const val ROOT_MY_GALAXY_URL = "https://github.com/xorpix/Root-My-Galaxy-Ultra"
+const val ROOT_MY_GALAXY_URL = "https://github.com/patilldeepak/Root-My-Galaxy-Ultra"
 
 object AppUpdater {
 
-    // TODO: point these at our fork once it is pushed. Until then the
-    // update check is disabled (see fetchLatestRelease): this S24-only
-    // tree is not published yet, upstream xorpix releases (1.4.19 and
-    // later) do not contain the EZJB/EZK1 port or the FinaSU flavour and
-    // are signed with a key this build does not hold, and the Dtumss
-    // fork is a reference, not ours - offering any of those could only
-    // downgrade the phone or fail to install. The full current name of
-    // the repository matters when this is repointed: a redirect nobody
-    // is holding is a name somebody else can.
-    private const val GITHUB_API = "https://api.github.com/repos/xorpix/Root-My-Galaxy-Ultra"
+    // Our own fork only: upstream xorpix releases (1.4.19 and later) do
+    // not contain the EZJB/EZK1 port or the FinaSU flavour and are signed
+    // with a key this build does not hold, and the Dtumss fork is a
+    // reference, not ours - offering any of those could only downgrade
+    // the phone or fail to install.
+    private const val GITHUB_API = "https://api.github.com/repos/patilldeepak/Root-My-Galaxy-Ultra"
     private const val RELEASES_PAGE = "$ROOT_MY_GALAXY_URL/releases/latest"
 
-    /** Disabled until our fork is pushed; see the note on [GITHUB_API]. */
-    suspend fun fetchLatestRelease(): UpdateInfo? = null
+    suspend fun fetchLatestRelease(): UpdateInfo? = fetchUpstreamRelease()
 
     private suspend fun fetchUpstreamRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
