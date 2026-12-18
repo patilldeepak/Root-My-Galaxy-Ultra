@@ -146,9 +146,9 @@ session (module reload, soft reboot, cold reboot, unroot), and optional
 root-on-boot automation. Establish a working manual setup before
 enabling automation.
 
-The in-app updater is currently **disabled**; it will point at this
-project's own releases once published, and never offers upstream
-xorpix/Dtumss builds.
+The in-app updater checks **this fork's** releases only —
+[patilldeepak/Root-My-Galaxy-Ultra](https://github.com/patilldeepak/Root-My-Galaxy-Ultra/releases).
+It never offers upstream xorpix or Dtumss builds.
 
 ## Troubleshooting
 
